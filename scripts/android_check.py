@@ -21,7 +21,7 @@ API = "http://127.0.0.1:8290/api/v1"
 APP = "org.resqai.drill"
 DEVICE = "emulator-5588"
 OUT = ROOT / "artifacts" / "android"
-SCHEME = "resqdrill://expo-development-client/?url=http%3A%2F%2F10.0.2.2%3A8093"
+SCHEME = "resqdrill://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8093"
 
 
 def send(client, path, **payload):
@@ -121,7 +121,28 @@ def isolated():
                         role=role,
                         approve=True,
                     )
-            yield users
+
+            @contextmanager
+            def outage():
+                nonlocal proc
+                proc.terminate()
+                proc.wait(timeout=20)
+                yield
+                proc = sp.Popen(proc.args, env=env, cwd=ROOT)
+                for _ in range(60):
+                    if proc.poll() is not None:
+                        raise RuntimeError("Test API restart failed")
+                    try:
+                        if httpx.get(
+                            API + "/ready", trust_env=False, timeout=3
+                        ).is_success:
+                            return
+                    except httpx.TransportError:
+                        pass
+                    time.sleep(0.5)
+                raise RuntimeError("Test API did not recover")
+
+            yield users, outage
         finally:
             proc.terminate()
             proc.wait(timeout=20)
@@ -138,7 +159,7 @@ def adb(*args):
 
 def layout():
     raw = adb("exec-out", "uiautomator", "dump", "/dev/tty")
-    if b"<hierarchy" not in raw:
+    if b"<hierarchy" not in raw or b"</hierarchy>" not in raw:
         return []
     return list(
         ElementTree.fromstring(
@@ -147,13 +168,18 @@ def layout():
     )
 
 
-def locate(label, timeout=35, scroll=False):
+def locate(label, timeout=55, scroll=False, editable=False):
     until = time.monotonic() + timeout
     while time.monotonic() < until:
         for node in layout():
             if node.get("package") != APP:
                 continue
-            if label not in (node.get("content-desc"), node.get("text")):
+            if editable and node.get("class") != "android.widget.EditText":
+                continue
+            if label.casefold() not in (
+                node.get("content-desc", "").casefold(),
+                node.get("text", "").casefold(),
+            ):
                 continue
             left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
             if bottom - top > 12:
@@ -169,7 +195,7 @@ def tap(label, scroll=False):
 
 
 def type_value(label, value):
-    tap(label, True)
+    adb("shell", "input", "tap", *locate(label, scroll=True, editable=True))
     time.sleep(0.5)
     adb("shell", "input", "text", value)
     time.sleep(0.3)
@@ -189,7 +215,22 @@ def open_app():
         "-p",
         APP,
     )
-    locate("Account", 120)
+    time.sleep(2)
+    until = time.monotonic() + 120
+    while time.monotonic() < until:
+        labels = {
+            n.get("content-desc") or n.get("text") or ""
+            for n in layout()
+            if n.get("package") == APP
+        }
+        if any(s.startswith("This is the developer menu") for s in labels):
+            tap("Continue")
+        elif {"Reload", "Go home", "Close"} <= labels:
+            tap("Close")
+        elif "Account" in labels:
+            return
+        time.sleep(1)
+    raise RuntimeError("Development client did not open the drill")
 
 
 def login(values):
@@ -197,10 +238,11 @@ def login(values):
     type_value("Email", values["email"])
     type_value("Password", values["password"])
     if "otp" in values:
-        while time.time() % 30 > 17:
+        while time.time() % 30 > 8:
             time.sleep(1)
         type_value("Authenticator code", values["otp"].now())
     tap("Continue", True)
+    locate("Weather")
 
 
 def snap(name):
@@ -240,9 +282,10 @@ def main():
     if not api_only:
         if adb("emu", "avd", "name").splitlines()[0] != b"ResQ_API35":
             raise RuntimeError("Use the dedicated ResQ_API35 emulator")
+        adb("reverse", "tcp:8093", "tcp:8093")
         OUT.mkdir(exist_ok=True, parents=True)
     with (
-        isolated() as users,
+        isolated() as (users, outage),
         httpx.Client(
             base_url=API,
             trust_env=False,
@@ -272,20 +315,35 @@ def main():
         login(users["citizen"][1])
         tap("SOS · Report")
         type_value("What happened?", "Exercise")
-        tap("Confirm drill · flood", True)
+        with outage():
+            tap("Confirm drill · flood", True)
+            adb("shell", "input", "swipe", "430", "550", "430", "1900", "300")
+            locate("Reports · 1 pending")
+            adb("shell", "am", "force-stop", APP)
+            open_app()
+            locate("SOS · Report")
+            tap("Reports")
+            locate("Reports · 1 pending")
+            snap("offline")
+            print("Offline report survived process restart", flush=True)
+        tap("Retry sync")
         assign(desk, uid)
         print("Citizen submission received and assigned", flush=True)
+        locate("Reports · 0 pending")
         snap("resident")
+        adb("shell", "input", "swipe", "430", "550", "430", "1900", "300")
         tap("Account")
         tap("Sign out")
         tap("Sign out")
-        locate("Email")
+        locate("Weather")
         login(staff)
         tap("Reports")
         locate("#1 · assigned")
         type_value("Note", "Accepted")
         tap("Accept", True)
         receipt(desk, "accepted")
+        adb("shell", "input", "swipe", "430", "550", "430", "1900", "300")
+        locate("#1 · accepted")
         snap("responder")
         print(
             "PASS installed Android citizen and responder roles with one persisted report"

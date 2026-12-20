@@ -15,15 +15,14 @@ from sqlalchemy.engine import URL
 from sqlalchemy.orm import Session
 from sqlalchemy.types import Text, TypeDecorator
 
-ENV = os.getenv("RESQ_ENV", "development")
-if ENV not in {"development", "test", "staging", "production"}:
-    raise RuntimeError("Unrecognized RESQ_ENV")
+from .settings import Settings
+
+settings = Settings.read(os.environ)
+ENV = settings.environment
 LOCAL = ENV in {"development", "test"}
 DATA = Path(os.getenv("RESQ_DATA", ".local")).resolve()
 DATA.mkdir(parents=True, exist_ok=True)
-ORIGIN = os.getenv("RESQ_ORIGIN", "").rstrip("/")
-if not LOCAL and not ORIGIN.startswith("https://"):
-    raise RuntimeError("Configure HTTPS RESQ_ORIGIN")
+ORIGIN = settings.origin
 url = os.getenv("RESQ_DATABASE_URL") or URL.create(
     "sqlite", database=str(DATA / "resq.db")
 )

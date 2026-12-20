@@ -1,6 +1,6 @@
 import * as Secure from "expo-secure-store";
 import { File, Paths } from "expo-file-system";
-import { getRandomBytes, randomUUID } from "expo-crypto";
+import { getRandomBytes } from "expo-crypto";
 import { gcm } from "@noble/ciphers/aes.js";
 import {
   bytesToHex,
@@ -56,14 +56,18 @@ export async function vault(uid: number) {
     });
   }
   const k = hexToBytes(key);
+  const pending = () => new File(Paths.document, name + ".pending");
+  let recovered = false;
   function read(): Journal {
     for (const f of [file, backup]) {
       if (!f.exists) continue;
       try {
         const bytes = f.bytesSync();
-        return JSON.parse(
+        const snapshot = JSON.parse(
           bytesToUtf8(gcm(k, bytes.slice(0, 12)).decrypt(bytes.slice(12))),
         );
+        recovered = f === backup;
+        return snapshot;
       } catch {
         continue;
       }
@@ -75,21 +79,24 @@ export async function vault(uid: number) {
   function save(data: Journal) {
     const nonce = getRandomBytes(12);
     const encrypted = gcm(k, nonce).encrypt(utf8ToBytes(JSON.stringify(data)));
-    const tmp = new File(Paths.document, name + "-" + randomUUID() + ".tmp");
-    tmp.create();
+    const tmp = pending();
+    tmp.create({ overwrite: true });
     const bytes = new Uint8Array(nonce.length + encrypted.length);
     bytes.set(nonce);
     bytes.set(encrypted, nonce.length);
-    tmp.write(bytes);
-    if (file.exists) {
-      if (backup.exists) backup.delete();
-      file.copy(backup);
-      file.delete();
+    // The caller can acknowledge persistence only once replacement has finished.
+    try {
+      tmp.writeSync(bytes);
+      if (file.exists && !recovered) file.copySync(backup, { overwrite: true });
+      tmp.moveSync(file, { overwrite: true });
+      recovered = false;
+    } catch (error) {
+      if (pending().exists) pending().delete();
+      throw error;
     }
-    tmp.move(file);
   }
   async function clear() {
-    for (const f of [file, backup]) if (f.exists) f.delete();
+    for (const f of [file, backup, pending()]) if (f.exists) f.delete();
     await Secure.deleteItemAsync(name);
     await Secure.deleteItemAsync(secure);
   }

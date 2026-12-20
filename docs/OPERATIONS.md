@@ -2,6 +2,28 @@
 
 Run the application on loopback using fictional data. Only the disposable test runner allows fixture selectors. Follow [local access setup](ACCOUNTS.md) for staff enrollment. Do not expose development services publicly.
 
+## Configuration reference
+
+Use separate environments and data directories. The launcher inherits shell variables. It does not source .env.example. [Startup validation](../services/api/settings.py) runs before opening SQL connections. Values beginning with NEXT_PUBLIC_ and EXPO_PUBLIC_ ship to clients. Do not put credentials in them.
+
+| Setting | Behavior |
+|---|---|
+| RESQ_ENV, RESQ_DATA | development or test for local work. Staging and production need HTTPS, PostgreSQL, a separately installed secret.key and private object storage. Keep each environment's data directory and encryption key private. |
+| RESQ_WEB_PORT, RESQ_API_PORT | Preferred loopback ports. The launcher sets RESQ_ORIGIN to the browser origin and RESQ_API to the internal API origin. No paths or credentials belong in either origin. |
+| RESQ_HOSTED | Only the disposable preview runner sets this to 1. The drill rejects cloud identity, external database, private storage and routine push credentials. Its private port is RESQ_PRIVATE_PORT. The web port is PORT. |
+| RESQ_DATABASE_URL | Protected PostgreSQL URL for SQLAlchemy with psycopg. Omit to use local SQLite. |
+| RESQ_OFFLINE, RESQ_POLL_SECONDS | 1 disables live retrieval. The default polling period is 600 seconds with a 300 second floor. Feed URLs and coverage are reviewed in services/intelligence/feeds.py. The enabled regions are Pune and Mumbai. |
+| RESQ_FIREBASE_PROJECT, GOOGLE_APPLICATION_CREDENTIALS | Dedicated project ID and optional protected server credential file reference. Prefer managed application default credentials. Never place the file under the repository. For local emulation only, use a demo- ID and paired FIREBASE_AUTH_EMULATOR_HOST and FIRESTORE_EMULATOR_HOST loopback addresses. |
+| RESQ_APP_CHECK, RESQ_ROUTINE_TEST_HANDLE | Set App Check to required only after enrolling clients. A routine provider send requires the exact approved test installation handle and separate consent. Leave unset by default. Emergency delivery has no public transport. |
+| NEXT_PUBLIC_FIREBASE_PROJECT, NEXT_PUBLIC_FIREBASE_APP_ID, NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_SENDER | Matching web registration details for a single environment. Restrict client keys at the provider. NEXT_PUBLIC_APP_CHECK_SITE selects the attestation site. NEXT_PUBLIC_FIREBASE_VAPID holds only the public Web Push key. |
+| RESQ_OIDC_ISSUER, RESQ_OIDC_CLIENT, RESQ_OIDC_JWKS | Configure together for the intended issuer, audience and HTTPS key endpoint. |
+| EXPO_PUBLIC_RESQ_API, EXPO_PUBLIC_FIREBASE, EXPO_PUBLIC_MAPS_ANDROID | Full API prefix ending in /api/v1, native provider build switch and optional Android maps key. APNs credentials stay in provider settings. See [mobile builds](RELEASE.md). |
+| RESQ_S3_ENDPOINT, RESQ_S3_REGION, RESQ_S3_BUCKET, RESQ_S3_ACCESS_KEY, RESQ_S3_SECRET_KEY | Dedicated private object store. Use HTTPS except in loopback exercises. Supply credentials through the service environment. The default local profile stores encrypted evidence in SQL. |
+| RESQ_RESEARCH, RESQ_DAMAGE | Absolute paths to reviewed historical research and infrastructure outputs visible to Next. Never point at the training dataset or private files. |
+| RESQ_VOICE_DIR, RESQ_VOICE_PYTHON | Local speech model directory and isolated interpreter. If unavailable, review the original submission manually. |
+
+Hosted session limits and idle retention are defined in services/api/preview.py. The request size cap is in services/api/main.py. Changing policies, adding regions or enabling public warning transports requires review beyond setting an environment variable.
+
 ## Development environment
 
 Run from the project root. Paths with spaces work. The examples below use PowerShell and project Python 3.12. For POSIX use `.venv/bin/python` in place of `.venv\Scripts\python.exe`. Use the main launcher for everyday use. To isolate an issue, run migration once and start each long-running command in a separate terminal.
@@ -60,7 +82,7 @@ For hosts with Docker Engine and Compose v2, first run `docker compose config --
 
 The [Compose dependency rules](https://docs.docker.com/compose/how-tos/startup-order/) gate API startup on the completed migration and web and worker startup on readiness. CI builds both containers, checks the service and launches a disposable [PostGIS 18-3.7 image](https://github.com/postgis/docker-postgis) for row isolation and geometry tests. It uses an unprivileged, one-run role. Run the equivalent test only against a fresh database named resq_ci with the PostGIS extension installed and RESQ_TEST_POSTGIS pointing to an ordinary schema-creating database login. That test never resets an existing migration.
 
-The release workflow has read-only repository access. After manual confirmation on main it runs checks, then packages the images and checksums for a seven-day CI artifact. Configure [required reviewers on the local-exercise-review environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) before use. Feature availability depends on repository and plan. The typed confirmation remains required. CI is a proposed workflow, with no push, deployment or publication performed during local development. Documentation links reviewed 2026-12-19 UTC.
+The release workflow has read-only repository access. After manual confirmation on master it runs checks, then packages the images and checksums for a seven-day CI artifact. Configure [required reviewers on the local-exercise-review environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) before use. Feature availability depends on repository and plan. The typed confirmation remains required. A successful check run does not publish these images or deploy a service. See [the evidence ledger](STATUS.md) for observed runs. Documentation links reviewed 2026-12-19 UTC.
 
 Before upgrading, back up data and keys separately, verify migrations twice and repeat acceptance tests. Use the [isolated demo configuration](RELEASE.md) for a public exercise.
 

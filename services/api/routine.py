@@ -16,7 +16,7 @@ from services.intelligence import feeds
 from services.worker.transport import ROUTINE, payload, routine_send
 
 from .common import DB, Actor, Form, digest, fields, notify, require
-from .database import now, transaction
+from .database import now, settings, transaction
 from .delivery import installation, plus
 from .schema_v1 import User, field
 from .schema_v2 import Device
@@ -170,7 +170,7 @@ def record(weather):
 
 
 async def collect():
-    interval = max(300, int(os.getenv("RESQ_POLL_SECONDS", "600")))
+    interval = settings.poll_seconds
     while True:
         try:
             weather = {}

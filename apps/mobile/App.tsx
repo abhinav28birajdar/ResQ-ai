@@ -52,6 +52,7 @@ export default function App() {
     [region, area] = useState("Pune"),
     [menu, page] = useState("home"),
     [message, tell] = useState(""),
+    [disconnected, disconnect] = useState(false),
     [loading, busy] = useState(false);
   const [form, change] = useState<Record<string, string>>({}),
     [journal, show] = useState<Journal>(initial),
@@ -210,7 +211,15 @@ export default function App() {
     try {
       await fn();
     } catch (e) {
-      tell(String(e));
+      tell(
+        /fetch failed|network request|java\.net|timeout/i.test(String(e))
+          ? t(
+              "Connection unavailable. Check your network and try again.",
+              "कनेक्शन उपलब्ध नहीं है। नेटवर्क जाँचकर फिर कोशिश करें।",
+              "कनेक्शन उपलब्ध नाही. नेटवर्क तपासून पुन्हा प्रयत्न करा.",
+            )
+          : String(e),
+      );
     } finally {
       busy(false);
       lock.current = false;
@@ -228,6 +237,8 @@ export default function App() {
     show(v.read());
     store.current = v;
     await saveSession(s);
+    tell("");
+    disconnect(false);
     area(s.user.region);
     sign(s);
     change({});
@@ -263,7 +274,7 @@ export default function App() {
             const ext = field === "photo" ? ".jpg" : ".m4a";
             temp = new File(Paths.cache, item.id + ext);
             temp.create({ overwrite: true });
-            temp.write(base64.decode(content));
+            await temp.write(base64.decode(content));
             const body = new FormData();
             body.append("file", {
               uri: temp.uri,
@@ -282,7 +293,7 @@ export default function App() {
           save(v, { ...j, jobs: j.jobs.filter((a) => a.id !== item.id) });
         } catch (e) {
           item.tries++;
-          item.error = String(e).replace("Error: ", "");
+          item.error = /^Error: (\d{3})\b/.exec(String(e))?.[1] || "retry";
           item.next = Date.now() + Math.min(300000, 2000 * 2 ** item.tries);
           const j = v.read();
           save(v, {
@@ -297,7 +308,17 @@ export default function App() {
       save(v, { ...v.read(), reports });
       const messages =
         await api<{ id: number; message: string }[]>("/notifications");
-      if (v === store.current) inbox(messages);
+      if (v === store.current) {
+        inbox(messages);
+        disconnect(false);
+        const synced = v.read().jobs.length === 0;
+        tell((prev) =>
+          prev === t("Saved on device", "डिवाइस में सहेजा", "फोनवर जतन केले") &&
+          synced
+            ? t("Synced", "सिंक पूरा", "सिंक झाले")
+            : prev,
+        );
+      }
     } finally {
       sync.current = false;
     }
@@ -310,24 +331,37 @@ export default function App() {
   ) {
     const v = store.current;
     if (!v) return;
-    const j = v.read(),
-      job: Job = {
-        id: randomUUID(),
-        path,
-        payload,
-        photo: file,
-        voice: audio,
-        tries: 0,
-        next: 0,
-      };
-    save(v, { ...j, jobs: [...j.jobs, job] });
+    const job: Job = {
+      id: randomUUID(),
+      path,
+      payload,
+      photo: file,
+      voice: audio,
+      tries: 0,
+      next: 0,
+    };
+    try {
+      const j = v.read();
+      save(v, { ...j, jobs: [...j.jobs, job] });
+    } catch {
+      tell(
+        t(
+          "Unable to save. Check device storage and retry.",
+          "सहेजा नहीं गया। स्टोरेज जाँचें और फिर कोशिश करें।",
+          "जतन करता आले नाही. साठवण जागा तपासा आणि पुन्हा प्रयत्न करा.",
+        ),
+      );
+      return;
+    }
     image(undefined);
     attach(undefined);
     fix({});
     change({});
     page("reports");
     tell(t("Saved on device", "डिवाइस में सहेजा", "फोनवर जतन केले"));
-    void flush().catch(() => tell("Offline · Pending"));
+    void flush().catch(() => {
+      if (v === store.current) disconnect(true);
+    });
   }
   useEffect(() => {
     if (menu !== "sos" && recording) {
@@ -365,14 +399,7 @@ export default function App() {
     let active = true;
     const check = () =>
       void flush().catch(() => {
-        if (active)
-          tell(
-            t(
-              "Offline or session expired",
-              "ऑफलाइन या सत्र समाप्त",
-              "ऑफलाइन किंवा सत्र संपले",
-            ),
-          );
+        if (active) disconnect(true);
       });
     check();
     const timer = setInterval(check, 20000);
@@ -400,7 +427,7 @@ export default function App() {
         if (active) apply(data);
         if (cache) {
           f.create({ overwrite: true });
-          f.write(JSON.stringify(data));
+          await f.write(JSON.stringify(data));
         }
       } catch {
         if (
@@ -505,6 +532,15 @@ export default function App() {
         )}
       </View>
       {message ? line(message) : null}
+      {auth &&
+        disconnected &&
+        line(
+          t(
+            "Sync unavailable. Check your connection or session.",
+            "सिंक नहीं हो सका। कनेक्शन या सत्र जाँचें।",
+            "सिंक करता आले नाही. कनेक्शन किंवा सत्र तपासा.",
+          ),
+        )}
       {loading ? line("…") : null}
       {menu === "home" && (
         <>
@@ -640,12 +676,16 @@ export default function App() {
               )}
             {button(t("Sign out", "लॉग आउट", "बाहेर पडा"), () =>
               Alert.alert(
-                "Sign out?",
-                "This clears local reports and unsent changes.",
+                t("Sign out?", "लॉग आउट करें?", "बाहेर पडायचे?"),
+                t(
+                  "This clears local reports and unsent changes.",
+                  "स्थानीय रिपोर्ट और अनभेजे बदलाव मिट जाएँगे।",
+                  "फोनवरील अहवाल आणि न पाठवलेले बदल हटतील.",
+                ),
                 [
-                  { text: "Cancel" },
+                  { text: t("Cancel", "रद्द करें", "रद्द करा") },
                   {
-                    text: "Sign out",
+                    text: t("Sign out", "लॉग आउट", "बाहेर पडा"),
                     onPress: () =>
                       void run(async () => {
                         if (sync.current) throw Error("Sync running");
@@ -671,16 +711,37 @@ export default function App() {
           <View style={card}>
             <View style={row}>
               {["login", "register", "verify", "recover", "reset"].map((m) =>
-                button(m, () => switchMode(m)),
+                button(
+                  (
+                    {
+                      login: t("Sign in", "लॉग इन", "प्रवेश"),
+                      register: t("Register", "पंजीकरण", "नोंदणी"),
+                      verify: t("Verify", "सत्यापन", "पडताळा"),
+                      recover: t("Recover", "खाता वापस पाएँ", "खाते पुनर्प्राप्ती"),
+                      reset: t("Reset", "पासवर्ड बदलें", "पासवर्ड बदला"),
+                    } as Record<string, string>
+                  )[m],
+                  () => {
+                    change({});
+                    switchMode(m);
+                  },
+                ),
               )}
             </View>
             {mode === "register" && field("name", t("Name", "नाम", "नाव"))}
             {["login", "register", "recover"].includes(mode)
-              ? field("email", "Email")
-              : field("code", "Local mailbox code")}
+              ? field("email", t("Email", "ईमेल", "ईमेल"))
+              : field(
+                  "code",
+                  t("Local mailbox code", "स्थानीय मेल कोड", "स्थानिक मेल कोड"),
+                )}
             {["login", "register", "reset"].includes(mode) &&
               field("password", t("Password", "पासवर्ड", "पासवर्ड"), true)}
-            {mode === "login" && field("otp", "Authenticator code")}
+            {mode === "login" &&
+              field(
+                "otp",
+                t("Authenticator code", "प्रमाणीकरण कोड", "प्रमाणीकरण कोड"),
+              )}
             {button(
               t("Continue", "आगे", "पुढे"),
               () =>
@@ -753,7 +814,7 @@ export default function App() {
           {line("SOS · " + region, true)}
           {field("description", t("What happened?", "क्या हुआ?", "काय झाले?"))}
           {field("location", t("Landmark", "स्थान", "ठिकाण"))}
-          {field("needs", "Needs")}
+          {field("needs", t("Needs", "ज़रूरतें", "गरजा"))}
           <View style={row}>
             {[
               "flood",
@@ -873,7 +934,13 @@ export default function App() {
       {menu === "reports" &&
         (auth ? (
           <>
-            {line(tr.reports + " · " + journal.jobs.length + " pending", true)}
+            {line(
+              tr.reports +
+                " · " +
+                journal.jobs.length +
+                t(" pending", " बाकी", " प्रलंबित"),
+              true,
+            )}
             {button(
               t("Retry sync", "पुनः प्रयास", "पुन्हा प्रयत्न"),
               () => void run(() => flush(true)),
@@ -889,18 +956,49 @@ export default function App() {
                           " प्राप्त · मीडिया बाकी",
                           " मिळाले · माध्यम बाकी",
                         )
-                    : "On device · " + item.path,
+                    : item.path === "/reports"
+                      ? t(
+                          "Report saved on device",
+                          "रिपोर्ट डिवाइस पर है",
+                          "अहवाल फोनवर आहे",
+                        )
+                      : t(
+                          "Action saved on device",
+                          "कार्रवाई डिवाइस पर है",
+                          "कृती फोनवर आहे",
+                        ),
                 )}
-                {line(item.error || "Pending")}
+                {line(
+                  item.error?.startsWith("409")
+                    ? t(
+                        "Assignment changed. Review the current report.",
+                        "काम बदल गया है। नई रिपोर्ट देखें।",
+                        "काम बदलले आहे. नवा अहवाल पहा.",
+                      )
+                    : item.error
+                      ? t(
+                          "Waiting to retry",
+                          "फिर प्रयास की प्रतीक्षा",
+                          "पुन्हा प्रयत्नाची प्रतीक्षा",
+                        )
+                      : t("Pending", "बाकी", "प्रलंबित"),
+                )}
                 {item.error?.startsWith("409") &&
-                  button("Discard stale change and review", () => {
-                    const v = store.current!;
-                    const j = v.read();
-                    save(v, {
-                      ...j,
-                      jobs: j.jobs.filter((a) => a.id !== item.id),
-                    });
-                  })}
+                  button(
+                    t(
+                      "Discard stale change and review",
+                      "पुराना बदलाव हटाकर समीक्षा करें",
+                      "जुना बदल काढून तपासा",
+                    ),
+                    () => {
+                      const v = store.current!;
+                      const j = v.read();
+                      save(v, {
+                        ...j,
+                        jobs: j.jobs.filter((a) => a.id !== item.id),
+                      });
+                    },
+                  )}
               </View>
             ))}
             {mapsEnabled

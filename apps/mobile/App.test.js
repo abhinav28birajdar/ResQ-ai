@@ -102,6 +102,22 @@ test("citizen can queue text without microphone access", async () => {
   });
   expect(local.read().jobs[0].voice).toBeUndefined();
 });
+test("persistence failure leaves the report editable and never claims success", async () => {
+  const local = await start("citizen");
+  await tap("SOS · Report");
+  await fireEvent.changeText(
+    screen.getByLabelText("What happened?"),
+    "Keep this",
+  );
+  local.save = () => {
+    throw Error("Storage full");
+  };
+  await tap("Confirm drill · flood");
+  expect(await screen.findByText(/Unable to save/)).toBeTruthy();
+  expect(screen.getByDisplayValue("Keep this")).toBeTruthy();
+  expect(screen.queryByText("Saved on device")).toBeNull();
+  expect(local.read().jobs).toHaveLength(0);
+});
 test("responder sees an assignment and queues a versioned decision offline", async () => {
   const local = await start("responder");
   await fireEvent.press(screen.getAllByText("Reports")[0]);

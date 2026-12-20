@@ -17,7 +17,7 @@ from sqlalchemy.pool import NullPool
 
 from . import database
 
-ENABLED = os.getenv("RESQ_HOSTED") == "1"
+ENABLED = database.settings.hosted
 if ENABLED and (not database.SQLITE or os.getenv("RESQ_DATABASE_URL")):
     raise RuntimeError("Hosted exercises require a fresh temporary SQLite directory")
 

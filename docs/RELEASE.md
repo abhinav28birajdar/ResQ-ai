@@ -47,16 +47,35 @@ Run `python scripts/resq.py test-mobile` to install the locked mobile dependenci
 
 Use npx expo export --platform all --output-dir ../../artifacts/mobile to bundle. Verify hashes with Get-FileHash on each .hbc. These files do not install as APK, AAB or IPA. Native signing, APNs entitlement, Google Maps SDK keys, privacy disclosures and actual device tests are separate gates. No release signing credentials are distributed.
 
-The installed-device exercise uses an isolated Android 35 virtual device called ResQ_API35 on emulator port 5588 and a separate local API on port 8290. Launch only this device, with no real account, then install the development APK using `adb -s emulator-5588 install <debug-apk>`. In apps/mobile set EXPO_PUBLIC_RESQ_API to `http://10.0.2.2:8290/api/v1` and run `npx expo start --dev-client --localhost --port 8093`. Run `.venv\Scripts\python.exe scripts/android_check.py` from the project root with SDK platform-tools on PATH. The driver checks the emulator name, creates temporary synthetic users, sends a report through the citizen UI, assigns it via the isolated API and checks acceptance through the responder UI. The optional `--api-only` flag skips the device and tests the fixture only. Clear just the exercise app on the dedicated virtual device before repeating. Never run this against a personal phone.
+### Android emulator exercise
 
-### Verified JavaScript exports
+The x86_64 development client at `artifacts/ResQ-drill-x86_64-debug.apk` is signed with an Android debug key. Its SHA-256 is `3DB7AC987E265DB3AF609D56A588FBACBA225DD912C84D42C9FC99070100820D`. It needs Metro and permits local HTTP. Keep it off production phones. The first local build failed at startup because Firebase initialized without a configured app. The self-hosted build now excludes those native modules on both platforms. Switching to a configured cloud app requires a fresh native build.
+
+Use a dedicated, disposable Android API 35 x86_64 emulator named ResQ_API35 on port 5588. Install this client with `adb -s emulator-5588 install -r artifacts/ResQ-drill-x86_64-debug.apk`. Keep the same ADB server selected in both terminals. From apps/mobile in PowerShell, start the test packager with the following settings.
+
+```powershell
+$env:EXPO_PUBLIC_RESQ_API="http://10.0.2.2:8290/api/v1"
+$env:RESQ_ANDROID_EMULATOR="1"
+$env:EXPO_OFFLINE="1"
+npx expo start --localhost --dev-client --port 8093 --max-workers 1
+```
+
+In a second terminal at the project root, run `adb -s emulator-5588 reverse tcp:8093 tcp:8093`. Open the development client at http://127.0.0.1:8093 on this emulator, dismiss the first-run development tips and run `.venv\Scripts\python.exe scripts/android_check.py`. The fixture starts a disposable backend, verifies test accounts and uses staff approval and TOTP. The API-only check uses `--api-only` and skips Android. Stop Metro after the exercise and reset the test client before reusing the emulator.
+
+The Android 15 drill stopped the test API, queued a synthetic report, force-stopped the app and reopened it before the server restarted. The operator observed one report, acknowledged and assigned it through the API. After resident logout the enrolled responder signed in with a one-time code and accepted the same assignment. The test verified the new state in the app and on the server. This run used a development build without native Firebase modules.
+
+| Offline after process restart | Resident after synchronization | Responder after acceptance |
+|---|---|---|
+| ![One pending report](images/android-offline.png) | ![Report assigned](images/android-resident.png) | ![Assignment accepted](images/android-responder.png) |
+
+### Mobile exports
 
 Version 1.0.0, Expo 58.1.4 and React Native 0.88.2. The following local outputs are unsigned Hermes bundles. The checksums are specific to this export. A separately installed native development client is required.
 
-| Local artifact under artifacts/mobile-009/_expo/static/js | SHA-256 |
+| Local artifact under artifacts/mobile-012/_expo/static/js | SHA-256 |
 |---|---|
-| android/index-0e4d135db0bb1739ffe5642d2d93765b.hbc | A920B4DC8852182C593C2BB6624E2B0D2DBF333F166098B186E9B6AA8B27811F |
-| ios/index-ffee95309ca07cdccdfaebd83bf70fe6.hbc | D1D3F20DEA74D65AB7551F94AC2CA1203D0BF7F971CC8C1905EFB2B5F8EF5E1D |
+| android/index-bea70bee529ab21bd108640234a62d3a.hbc | BC777D27C182420A497DC300392EB60FB4705B0879217AFDDB1A83AD48A32B00 |
+| ios/index-4e7408dad78ab33bf08baa55ba7f3ce9.hbc | E4EAE3AE9F7CA499D33C2946F0A91C984D72C1F18FAE08BC05EFF4877874CDED |
 
 The production dependency audit found no advisories for the tested web and mobile lockfiles after pinning gRPC and minimatch. Recheck with `npm audit --omit=dev --package-lock-only` in each application. Review the pins on SDK upgrades.
 
