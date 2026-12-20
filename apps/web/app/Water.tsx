@@ -1,35 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { irrigationGuide } from "./irrigation";
 import { api, describe, useAction, useApp, useData } from "./core";
 import { Droplets, Printer } from "lucide-react";
-type Day = {
-  rain: number;
-  gross: number;
-  collectable: number;
-  spare: number;
-  stored: number;
-  overflow: number;
-  total: number;
-  days: number | null;
-  closing: number;
-  shortfall: number;
-};
-type Estimate = Day & { capacity: number; scenarios: Day[]; daily: Day[] };
-const defaults = {
-  area: 100,
-  rain: 25,
-  efficiency: 0.8,
-  loss: 0,
-  capacity: 3000,
-  fill: 1500,
-  reserve: 0,
-  demand: 0,
-  daily_loss: 0,
-  length: 2,
-  width: 1,
-  depth: 1,
-};
-type Measures = typeof defaults & { shape: string };
+import { defaults, project, type Measures } from "./harvest";
+type Estimate = NonNullable<ReturnType<typeof project>>;
 type Plan = {
   id: number;
   name: string;
@@ -44,6 +19,9 @@ export function Water() {
     { act, error } = useAction();
   const [values, set] = useState<Measures>({ ...defaults, shape: "measured" }),
     [estimate, result] = useState<Estimate>(),
+    [snapshot, remember] = useState<
+      Measures & { forecast: number[]; language: string }
+    >(),
     [issue, fail] = useState(""),
     [draft, change] = useState({
       name: "",
@@ -52,6 +30,14 @@ export function Water() {
       notes: "",
       reminder: "",
     });
+  const [checkedAt, check] = useState(0);
+  useEffect(() => {
+    const checkTime = () => check(Date.now());
+    checkTime();
+    const timer = setInterval(checkTime, 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const scheme = irrigationGuide("PMKSY", checkedAt);
   const signed = (scope.uid || scope.test) && scope.user === "citizen";
   const plans = useData<Plan[]>(signed ? "/water/plans" : null);
   const weather =
@@ -95,6 +81,7 @@ export function Water() {
             fail("");
             try {
               result(await api<Estimate>("/water/calculate", scope, request));
+              remember(request);
               if (window.matchMedia("(max-width: 850px)").matches)
                 requestAnimationFrame(() =>
                   document
@@ -102,7 +89,24 @@ export function Water() {
                     ?.scrollIntoView({ block: "start" }),
                 );
             } catch (e) {
-              fail(describe(e));
+              if (e instanceof TypeError || !navigator.onLine) {
+                const local = project(values);
+                remember({ ...request, forecast: [] });
+                result(local ?? undefined);
+                fail(
+                  local
+                    ? t(
+                        "Offline estimate using your measurements. Reconnect to save.",
+                        "ऑफ़लाइन गणना। सहेजने के लिए जुड़ें।",
+                        "ऑफलाइन गणना. जतन करण्यासाठी जोडणी करा.",
+                      )
+                    : t(
+                        "Check the area, fill and capacity.",
+                        "क्षेत्र, भराव और क्षमता जाँचें।",
+                        "क्षेत्र, साठा आणि क्षमता तपासा.",
+                      ),
+                );
+              } else fail(describe(e));
             }
           }}
         >
@@ -128,9 +132,20 @@ export function Water() {
                 result(undefined);
               }}
             >
-              <option value="measured">Measured tank or pond · L</option>
-              <option value="rectangle">Rectangular tank</option>
-              <option value="cylinder">Vertical cylinder</option>
+              <option value="measured">
+                {t(
+                  "Measured tank or pond",
+                  "मापा टैंक या तालाब",
+                  "मोजलेली टाकी किंवा तळे",
+                )}{" "}
+                · L
+              </option>
+              <option value="rectangle">
+                {t("Rectangular tank", "आयताकार टैंक", "आयताकृती टाकी")}
+              </option>
+              <option value="cylinder">
+                {t("Vertical cylinder", "खड़ा बेलन", "उभा दंडगोल")}
+              </option>
             </select>
           </label>
           <div className="hub-fields">
@@ -211,7 +226,7 @@ export function Water() {
             <h2>{t("Storage estimate", "भंडारण अनुमान", "साठ्याचा अंदाज")}</h2>
             {estimate && (
               <button className="btn" onClick={() => print()}>
-                <Printer /> Print
+                <Printer /> {t("Print", "प्रिंट", "छापा")}
               </button>
             )}
           </div>
@@ -221,7 +236,7 @@ export function Water() {
                 min={0}
                 max={estimate.capacity}
                 value={estimate.total}
-                aria-label="Final fill"
+                aria-label={labels.total}
                 style={{ width: "100%", height: 30 }}
               />
               {(Object.keys(labels) as (keyof typeof labels)[]).map((k) => (
@@ -251,12 +266,22 @@ export function Water() {
               ))}
               {estimate.daily.length > 0 && (
                 <>
-                  <h3>Forecast balance · projected</h3>
+                  <h3>
+                    {t(
+                      "Forecast balance · projected",
+                      "अनुमानित जल शेष",
+                      "अंदाजित शिल्लक",
+                    )}
+                  </h3>
                   {estimate.daily.map((s, i) => (
                     <div key={i} className="between">
-                      <span>Day {i + 1}</span>
+                      <span>
+                        {t("Day", "दिन", "दिवस")} {i + 1}
+                      </span>
                       <b>{fmt(s.closing)} L</b>
-                      <span>Shortfall {fmt(s.shortfall)} L</span>
+                      <span>
+                        {t("Shortfall", "कमी", "तूट")} {fmt(s.shortfall)} L
+                      </span>
                     </div>
                   ))}
                 </>
@@ -273,7 +298,7 @@ export function Water() {
                     )
                       void act("/water/plans", {
                         ...draft,
-                        measurements: request,
+                        measurements: snapshot ?? request,
                         confirmed: true,
                         reminder: draft.reminder
                           ? new Date(draft.reminder).toISOString()
@@ -282,7 +307,7 @@ export function Water() {
                   }}
                 >
                   <label>
-                    Use
+                    {t("Use", "उपयोग", "वापर")}
                     <select
                       value={draft.use}
                       onChange={(e) =>
@@ -290,7 +315,13 @@ export function Water() {
                       }
                     >
                       {["household", "farm", "community"].map((v) => (
-                        <option key={v}>{v}</option>
+                        <option value={v} key={v}>
+                          {v === "farm"
+                            ? t("Farm", "खेत", "शेत")
+                            : v === "household"
+                              ? t("Household", "घर", "घर")
+                              : t("Community", "समुदाय", "समुदाय")}
+                        </option>
                       ))}
                     </select>
                   </label>
@@ -299,10 +330,22 @@ export function Water() {
                       <label key={k}>
                         {
                           [
-                            "Plan name",
-                            "Catchment type",
-                            "Crop, soil, water source and seasonal notes",
-                            "Optional tank check · device time",
+                            t("Plan name", "योजना का नाम", "योजनेचे नाव"),
+                            t(
+                              "Catchment type",
+                              "संग्रह क्षेत्र का प्रकार",
+                              "संकलन क्षेत्राचा प्रकार",
+                            ),
+                            t(
+                              "Crop, soil, water source and seasonal notes",
+                              "फ़सल, मिट्टी, जल स्रोत और मौसम",
+                              "पीक, माती, जलस्रोत आणि हंगाम",
+                            ),
+                            t(
+                              "Optional tank check · device time",
+                              "टैंक जाँच · डिवाइस समय",
+                              "टाकी तपासणी · स्थानिक वेळ",
+                            ),
                           ][i]
                         }
                         <input
@@ -324,7 +367,11 @@ export function Water() {
               ) : (
                 !scope.hosted && (
                   <button className="btn" onClick={() => go("account")}>
-                    Sign in as a resident to save plans
+                    {t(
+                      "Sign in as a resident to save plans",
+                      "योजना सहेजने के लिए नागरिक लॉगिन करें",
+                      "योजना जतन करण्यासाठी नागरिक प्रवेश करा",
+                    )}
                   </button>
                 )
               )}
@@ -345,6 +392,12 @@ export function Water() {
             <p>
               {p.use} · {p.catchment} · {p.notes}
             </p>
+            {p.reminder && (
+              <small>
+                {t("Tank check", "टैंक जाँच", "टाकी तपासणी")} ·{" "}
+                {new Date(p.reminder).toLocaleString(lang + "-IN")}
+              </small>
+            )}
             <div className="row">
               <button
                 className="btn"
@@ -361,12 +414,16 @@ export function Water() {
                   window.scrollTo(0, 0);
                 }}
               >
-                Load
+                {t("Load", "खोलें", "उघडा")}
               </button>
               <button
                 className="btn"
                 onClick={() => {
-                  if (confirm("Remove this plan?"))
+                  if (
+                    confirm(
+                      t("Remove this plan?", "योजना हटाएँ?", "योजना हटवायची?"),
+                    )
+                  )
                     void act(
                       "/water/plans/" + p.id,
                       undefined,
@@ -375,13 +432,69 @@ export function Water() {
                     );
                 }}
               >
-                Remove
+                {t("Remove", "हटाएँ", "हटवा")}
               </button>
             </div>
           </div>
         ))}
         <section className="panel stack">
           <h2>{t("Local resources", "स्थानीय संसाधन", "स्थानिक संसाधने")}</h2>
+          <details>
+            <summary>
+              {t("Farm water guide", "खेत का जल प्रबंधन", "शेतातील पाणी व्यवस्थापन")}
+            </summary>
+            <p>
+              {t(
+                "Compare drip near roots with sprinklers for wider coverage. Mulch can reduce evaporation and runoff. Check filters and leaks before irrigation. During dry periods, review daily shortfall and keep a reserve.",
+                "जड़ों के लिए ड्रिप और अधिक क्षेत्र के लिए स्प्रिंकलर की तुलना करें। मल्च से वाष्पीकरण और बहाव घट सकता है। फ़िल्टर और रिसाव जाँचें। सूखे में रोज़ की कमी देखें और पानी बचाएँ।",
+                "मुळांसाठी ठिबक आणि विस्तृत क्षेत्रासाठी तुषार सिंचनाची तुलना करा. आच्छादनामुळे बाष्पीभवन व वाहून जाणारे पाणी कमी होऊ शकते. गाळणी व गळती तपासा. दुष्काळात रोजची तूट पाहून राखीव साठा ठेवा.",
+              )}
+            </p>
+            <a href="https://epubs.icar.org.in/index.php/IndFarm/article/download/175497/68102/556165">
+              ICAR · Indian Farming ↗
+            </a>
+            <p>
+              {t(
+                "Use the measured volume for a sloped pond. Ask local specialists about recharge suitability and reuse restrictions. After flooding, keep affected storage out of drinking use pending local safety review.",
+                "ढलान वाले तालाब की मापी हुई मात्रा भरें। पुनर्भरण और पुनः उपयोग के लिए स्थानीय विशेषज्ञ से पूछें। बाढ़ से प्रभावित पानी को जाँच से पहले न पिएँ।",
+                "उतार असलेल्या तळ्याचे मोजलेले घनफळ वापरा. पुनर्भरण आणि पुनर्वापराबद्दल स्थानिक तज्ज्ञांना विचारा. पुराचा परिणाम झालेले पाणी तपासणीपूर्वी पिऊ नका.",
+              )}
+            </p>
+            <a href="https://cgwb.gov.in/en/faq">CGWB ↗</a>
+          </details>
+          <details>
+            <summary>
+              {t(
+                "Micro-irrigation documents",
+                "सूक्ष्म सिंचाई दस्तावेज़",
+                "सूक्ष्म सिंचन कागदपत्रे",
+              )}
+            </summary>
+            {scheme ? (
+              <>
+                <p>
+                  PMKSY · Maharashtra · {t("Reviewed", "समीक्षा", "पुनरावलोकन")}{" "}
+                  {scheme.reviewed}
+                </p>
+                <p>
+                  {t(
+                    "Confirm the current intake and land and pump criteria on MahaDBT. The portal lists Aadhaar, 7/12 and 8-A land records, power bill, pre-sanction letter and purchase invoice. Do not send them here.",
+                    "MahaDBT पर आवेदन, भूमि और पंप के नियम जाँचें। सूची में आधार, 7/12, 8-अ, बिजली बिल, पूर्व स्वीकृति पत्र और खरीद रसीद हैं। यहाँ न भेजें।",
+                    "MahaDBT वर अर्ज, जमीन व पंपाचे निकष तपासा. यादीत आधार, ७/१२, ८-अ, वीज बिल, पूर्वसंमती पत्र व खरेदी पावती आहेत. येथे पाठवू नका.",
+                  )}
+                </p>
+                <a href={scheme.source}>{scheme.name} ↗</a>
+              </>
+            ) : (
+              <p>
+                {t(
+                  "Review needed. Check the current requirements on MahaDBT.",
+                  "वर्तमान आवश्यकताएँ MahaDBT पर जाँचें।",
+                  "सध्याचे निकष MahaDBT वर तपासा.",
+                )}
+              </p>
+            )}
+          </details>
           <a href="https://mahadbt.maharashtra.gov.in/Farmer/">
             MahaDBT · Micro-irrigation scheme and eligibility ↗
           </a>
@@ -396,7 +509,11 @@ export function Water() {
             )}
           </p>
           <button className="btn" onClick={() => go("messages")}>
-            Report a water shortage
+            {t(
+              "Report a water shortage",
+              "पानी की कमी बताएं",
+              "पाणी टंचाई नोंदवा",
+            )}
           </button>
         </section>
       </div>

@@ -48,6 +48,8 @@ flowchart TD
   API --> Local[Argon2id and staff TOTP]
   API -.optional token exchange.-> IdP[Firebase Auth or OIDC]
   API --> DB[(Application database)]
+  API -->|Private encrypted objects| Store[S3-compatible evidence bucket]
+  Worker -->|Authorized reads and deletion retries| Store
   Weather[Rate-limited public adapters] --> Cache[Shared public feed cache]
   Cache --> API
   API --> Queue[Drill delivery and routine outbox]

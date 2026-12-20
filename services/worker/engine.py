@@ -9,10 +9,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from cryptography.fernet import Fernet
 from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.orm import aliased
 
+from services.api import objects
 from services.api.common import fields, notify
 from services.api.community import erase
 from services.api.database import key, now, transaction
@@ -115,7 +115,7 @@ def inputs(lease):
             )
             if not blob:
                 return None
-            return (Fernet(key()).decrypt(blob), evidence.type)
+            return (objects.read(blob), evidence.type)
         if lease.kind == "report":
             peers = db.scalars(
                 select(Report)
@@ -265,7 +265,7 @@ def run_one(runner=execute):
 def retention():
     with transaction(write=True, system=True) as db:
         expired = select(Evidence.id).where(Evidence.expires_at <= now())
-        db.execute(delete(Media).where(Media.evidence_id.in_(expired)))
+        objects.discard(db, expired)
         db.execute(
             update(Evidence).where(Evidence.expires_at <= now()).values(analysis=None)
         )
@@ -306,6 +306,8 @@ def serve():
             if time.monotonic() >= deadline:
                 retention()
                 deadline = time.monotonic() + 600
+                with transaction(write=True, system=True) as db:
+                    objects.drain(db)
             if not run_one():
                 time.sleep(1)
         except Exception as exc:  # noqa: BLE001 - do not stop unrelated jobs

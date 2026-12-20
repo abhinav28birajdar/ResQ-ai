@@ -21,7 +21,7 @@ import {
   useApp,
   useData,
 } from "./core";
-import {leave} from "./Account";
+import { leave } from "./Account";
 import { clearDevice } from "./offline";
 import { EventIcon } from "./Overview";
 import type { Contact, Guidance } from "./feed-types";
@@ -91,7 +91,7 @@ export function Guide() {
           }}
           aria-label="Guidance question"
           placeholder={t(
-            "Ask about floods, earthquakes, landslides, cyclones or wildfires",
+            "Ask about floods, drought, heat, lightning or another hazard",
             "बाढ़, भूकंप या अन्य आपदा के बारे में पूछें",
             "पूर, भूकंप किंवा इतर आपत्तीबद्दल विचारा",
           )}
@@ -390,13 +390,16 @@ export function Preferences({
                 void act(
                   "/workspace",
                   undefined,
-                  () => scope.uid?void leave(scope):void clearDevice(scope),
+                  () =>
+                    scope.uid ? void leave(scope) : void clearDevice(scope),
                   "DELETE",
                 );
             }}
           >
             <Trash2 />
-            {scope.uid?"Delete account and drill records":"Delete drill records"}
+            {scope.uid
+              ? "Delete account and drill records"
+              : "Delete drill records"}
           </button>
         </div>
       </div>

@@ -90,7 +90,18 @@ test("T01 T08 T09 home, live data, navigation, languages, contacts, forecast, fa
   await expect(p.locator('main a[href="tel:112"]')).toBeVisible();
   await button(p, "Menu").click();
   await button(p, "Safety guide").click();
-  await expect(p.locator("article")).toHaveCount(5);
+  await expect(p.locator("article")).toHaveCount(8);
+  for (const title of [
+    "Extreme heat",
+    "Drought planning",
+    "Thunderstorms and lightning",
+  ]) {
+    const article = p
+      .locator("article")
+      .filter({ has: p.getByRole("heading", { name: title }) });
+    await expect(article).toBeVisible();
+    await expect(article.locator("a")).toHaveAttribute("href", /^https:/);
+  }
   await p.getByRole("searchbox").fill("flood");
   await button(p, "Search").click();
   await expect(p.locator("article")).toHaveCount(1);

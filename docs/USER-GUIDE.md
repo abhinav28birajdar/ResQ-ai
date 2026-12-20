@@ -22,6 +22,14 @@ Choose Pune or Mumbai above the headline. This selects the local exercise region
 4. Server receipt is separate from human acknowledgment, assignment, acceptance and resolution. Open a report for history, a correction, follow-up, dispute or cancellation request. Add a corrected transcript as a follow-up and keep the original recording for review.
 5. Use Settings to export, manage consent, report abuse or remove exercise records. A remaining backup can hold earlier data. Do not clear site storage with unsent changes.
 
+## Water and local help
+
+In Water, choose a tank shape or measured volume. Use a measured volume for sloping ponds. Replace the example values and enter the amount of water already in storage. A roof of 100 m² with 25 mm of rain receives 2,500 L. With 80% efficiency and no extra losses, it supplies 2,000 L. A half-full 3,000 L tank takes 1,500 L and overflows by 500 L. A reserve reduces usable water. Zero demand hides the days estimate. The low and high examples scale the rainfall you entered. They are scenarios with no assigned probability.
+
+Select a fresh forecast day to use that rain amount. Without a network, use manual measurements. A signed-in resident can save the plan after reconnecting, add a crop or soil note and choose a future tank check using the device clock. Reopen a saved plan to review its inputs or remove it. Print the results from the browser. Check the scheme documents on MahaDBT before applying. Never share identity records in a drill.
+
+In district messages, type a rainwater question for the private calculator. An urgent flood description brings up contacts. Choose the category and district, inspect the draft and confirm before sharing. An unmapped exercise goes to a reviewing administrator. Keep the receipt and return to the same account to read replies. A server receipt records submission only.
+
 ## Operate the drill
 
 Use an approved account in a separate browser profile for each workspace. [District staff setup](ACCOUNTS.md) explains the procedure.

@@ -9,6 +9,13 @@ module.exports = {
   android: {
     package: identifier,
     allowBackup: false,
+    ...(process.env.EXPO_PUBLIC_MAPS_ANDROID
+      ? {
+          config: {
+            googleMaps: { apiKey: process.env.EXPO_PUBLIC_MAPS_ANDROID },
+          },
+        }
+      : {}),
     permissions: [
       "ACCESS_COARSE_LOCATION",
       "ACCESS_FINE_LOCATION",
@@ -38,6 +45,7 @@ module.exports = {
       "expo-build-properties",
       {
         android: {
+          kotlinVersion: "2.4.0",
           usesCleartextTraffic: process.env.RESQ_ANDROID_EMULATOR === "1",
         },
         ios: { useFrameworks: "static" },

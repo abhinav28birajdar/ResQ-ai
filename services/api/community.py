@@ -40,7 +40,6 @@ from .schema_v1 import (
     Feedback,
     Incident,
     Job,
-    Media,
     Mutation,
     Notification,
     Organization,
@@ -250,13 +249,9 @@ def erase(db, ids):
                 db, report.responder_id, "An assigned drill report has been withdrawn"
             )
     db.execute(delete(Job).where(Job.payload["report_id"].as_integer().in_(ids)))
-    db.execute(
-        delete(Media).where(
-            Media.evidence_id.in_(
-                select(Evidence.id).where(Evidence.report_id.in_(ids))
-            )
-        )
-    )
+    from .objects import discard
+
+    discard(db, select(Evidence.id).where(Evidence.report_id.in_(ids)))
     db.execute(delete(Evidence).where(Evidence.report_id.in_(ids)))
     db.execute(
         update(Review).where(Review.report_id.in_(ids)).values(note="", snapshot="{}")

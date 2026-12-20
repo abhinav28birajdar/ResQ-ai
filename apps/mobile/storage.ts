@@ -26,6 +26,7 @@ export type Job = {
   path: string;
   payload: Record<string, unknown>;
   photo?: string;
+  voice?: string;
   receipt?: number;
   tries: number;
   next: number;
@@ -36,7 +37,8 @@ const secure = "resq-session";
 export async function restore(): Promise<Session | null> {
   return JSON.parse((await Secure.getItemAsync(secure)) || "null");
 }
-export async function saveSession(session: Session) {
+export async function saveSession(session: Session | null) {
+  if (!session) return Secure.deleteItemAsync(secure);
   await Secure.setItemAsync(secure, JSON.stringify(session), {
     keychainAccessible: Secure.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
@@ -75,7 +77,10 @@ export async function vault(uid: number) {
     const encrypted = gcm(k, nonce).encrypt(utf8ToBytes(JSON.stringify(data)));
     const tmp = new File(Paths.document, name + "-" + randomUUID() + ".tmp");
     tmp.create();
-    tmp.write(new Uint8Array([...nonce, ...encrypted]));
+    const bytes = new Uint8Array(nonce.length + encrypted.length);
+    bytes.set(nonce);
+    bytes.set(encrypted, nonce.length);
+    tmp.write(bytes);
     if (file.exists) {
       if (backup.exists) backup.delete();
       file.copy(backup);

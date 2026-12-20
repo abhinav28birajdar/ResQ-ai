@@ -26,6 +26,7 @@ from . import (
     delivery,
     federation,
     hub,
+    objects,
     preview,
     relief,
     reports,
@@ -45,6 +46,7 @@ if not LOCAL and preview.ENABLED:
 @asynccontextmanager
 async def lifespan(app):
     key()
+    objects.configuration()
     if preview.ENABLED:
         import threading
 
@@ -170,7 +172,9 @@ async def dispatch(request, call_next, start, mutating):
 
 
 app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver", "api"]
+    TrustedHostMiddleware,
+    allowed_hosts=["127.0.0.1", "localhost", "testserver", "api"]
+    + (["10.0.2.2"] if LOCAL and not preview.ENABLED else []),
 )
 
 

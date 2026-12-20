@@ -1,0 +1,43 @@
+name: Deploy reviewed Render drill
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full reviewed master commit SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: reviewed-render-drill
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'abhinav28birajdar/ResQ-ai' && github.ref == 'refs/heads/master' && inputs.revision == github.sha
+    uses: ./.github/workflows/checks.yml
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: resq-render-demo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --prefix apps/web --no-audit
+      - name: Deploy the approved revision to the dedicated drill
+        env:
+          RESQ_RENDER_HOOK: ${{ secrets.RESQ_RENDER_HOOK }}
+          RESQ_RENDER_SERVICE: ${{ vars.RESQ_RENDER_SERVICE }}
+          RESQ_RENDER_URL: ${{ vars.RESQ_RENDER_URL }}
+        run: python scripts/render_release.py
+      - name: Verify the live revision and exercise boundaries from Chrome
+        env:
+          RESQ_RENDER_URL: ${{ vars.RESQ_RENDER_URL }}
+        run: python scripts/preview_check.py "$RESQ_RENDER_URL"

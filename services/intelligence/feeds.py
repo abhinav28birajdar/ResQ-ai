@@ -315,6 +315,9 @@ def cap_alert(raw: bytes, key: str):
                 h
                 for pattern, h in [
                     ("flood", "flood"),
+                    ("heat[ -]?wave|extreme heat", "heat"),
+                    ("drought", "drought"),
+                    ("thunderstorm|lightning|dust storm|hailstorm", "storm"),
                     ("cyclon", "cyclone"),
                     ("landslid", "landslide"),
                     ("earthquake", "earthquake"),
@@ -536,7 +539,13 @@ async def cached(provider):
                 old = old or age > 3600 or age < -300
             # An index may be reachable while the last published bulletin is old.
             if provider.name in {INDIA, NASA}:
-                old = old or not observation or not -300 <= (utc() - instant(observation)).total_seconds() <= 86400
+                old = (
+                    old
+                    or not observation
+                    or not -300
+                    <= (utc() - instant(observation)).total_seconds()
+                    <= 86400
+                )
             source.update(
                 fetched_at=record["fetched_at"],
                 observed_at=observation,

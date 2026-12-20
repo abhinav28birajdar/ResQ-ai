@@ -51,6 +51,25 @@ test("T14 T25 T26 browser account, saved water plan, confirmed thread and logout
     fullPage: true,
   });
   await p.goto("/#messages");
+  for (const [question, action] of [
+    ["How much rainwater can I harvest?", "Calculate here"],
+    ["मेरे खेत में बारिश का पानी कैसे जमा करूँ?", "यहाँ गणना करें"],
+    ["पावसाचे पाणी किती साठवता येईल?", "इथे गणना करा"],
+  ]) {
+    await p.getByLabel("Private draft").fill(question);
+    await button(action).click();
+    const answer = p.locator("main form [role=status]");
+    await expect(answer).toContainText(/2,000 L|२,००० L/);
+    await expect(answer).toContainText(/500 L|५०० L/);
+  }
+  await p.getByLabel("Private draft").fill("Is there a free tank subsidy?");
+  await expect(
+    p.getByText(/Eligibility and availability are unverified/),
+  ).toBeVisible();
+  await expect(p.getByRole("link", { name: "MahaDBT ↗" })).toHaveAttribute(
+    "href",
+    "https://mahadbt.maharashtra.gov.in/Farmer/",
+  );
   await p.getByLabel("Private draft").fill("Water is entering my house");
   await button("Review before sharing").click();
   const list = await p.request.get("/api/v1/threads");
@@ -80,6 +99,13 @@ test("T26 phone water layout and invalid manual input", async ({ page: p }) => {
     path: "../../artifacts/browser/water-phone.png",
     fullPage: true,
   });
+  await p.context().setOffline(true);
+  await p.getByRole("button", { name: "Calculate harvest" }).click();
+  await expect(p.locator("main [role=alert]")).toContainText(
+    "Offline estimate",
+  );
+  await expect(p.getByText("500 L", { exact: true }).first()).toBeVisible();
+  await p.context().setOffline(false);
   await p.locator('input[name="fill"]').fill("4000");
   await p.getByRole("button", { name: "Calculate harvest" }).click();
   await expect(p.locator("main [role=alert]")).toContainText("capacity");

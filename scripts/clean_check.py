@@ -66,7 +66,10 @@ def main():
     (ROOT / ".local").mkdir(exist_ok=True)
     if "--published" in sys.argv:
         target = Path(
-            tempfile.mkdtemp(dir=ROOT / ".local", prefix="published checkout ")
+            tempfile.mkdtemp(
+                dir=os.getenv("RESQ_CHECKOUT_ROOT") or ROOT / ".local",
+                prefix="published checkout ",
+            )
         )
         sp.run(
             [

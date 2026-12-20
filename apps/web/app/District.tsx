@@ -1,4 +1,6 @@
 "use client";
+import { irrigationGuide } from "./irrigation";
+import { RainChat } from "./RainChat";
 import { useState } from "react";
 import {
   api,
@@ -44,6 +46,8 @@ export function District() {
   const [nonce, reset] = useState("");
   const water = /बारिश|पावसा|harvest|rainwater|साठव|सिंचाई/i.test(text),
     danger = /entering|danger|बचाओ|पूर|बाढ़|मदत|help/i.test(text);
+  const [checkedAt, check] = useState(0);
+  const scheme = irrigationGuide(text, checkedAt);
   const help = t(
     "Official emergency contacts",
     "आधिकारिक आपात संपर्क",
@@ -155,20 +159,40 @@ export function District() {
                   maxLength={2400}
                   onChange={(e) => {
                     edit(e.target.value);
+                    check(Date.now());
                     confirm(false);
                     reset("");
                   }}
                 />
               </label>
-              {water && (
+              {!danger &&
+                /scheme|subsidy|pmksy|अनुदान|योजना|सूक्ष्म सिंचाई|सूक्ष्म सिंचन/i.test(
+                  text,
+                ) && (
+                  <div className="stack">
+                    <p>
+                      {t(
+                        "Eligibility and availability are unverified. Check the official portal. Keep identity documents private.",
+                        "पात्रता और उपलब्धता की पुष्टि नहीं हुई है। आधिकारिक पोर्टल देखें। निजी दस्तावेज़ साझा न करें।",
+                        "पात्रता व उपलब्धता तपासलेली नाही. अधिकृत संकेतस्थळ पहा. खाजगी कागदपत्रे पाठवू नका.",
+                      )}
+                    </p>
+                    <a
+                      href={
+                        scheme?.source ??
+                        "https://mahadbt.maharashtra.gov.in/Farmer/"
+                      }
+                    >
+                      {scheme
+                        ? scheme.name + " · " + scheme.reviewed
+                        : "MahaDBT"}{" "}
+                      ↗
+                    </a>
+                  </div>
+                )}
+              {water && !danger && (
                 <>
-                  <p>
-                    {t(
-                      "Enter your catchment area and available storage in Water to calculate overflow.",
-                      "जल योजना में क्षेत्र और टैंक की क्षमता भरें।",
-                      "जल नियोजनात क्षेत्रफळ आणि टाकीची क्षमता द्या.",
-                    )}
-                  </p>
+                  <RainChat lang={lang} text={text} />
                   <button className="btn" onClick={() => go("water")}>
                     ↗ {t("Water planner", "जल योजना", "जल नियोजन")}
                   </button>

@@ -214,6 +214,39 @@ def test_T26_T27_balance(api, lang):
     )
 
 
+def test_T27_single_reminder(api):
+    from services.api.hub import upkeep
+
+    measurements = dict(area=100, rain=25, efficiency=0.8, capacity=3000, fill=1500)
+    api(
+        "/water/plans",
+        body={
+            "name": "Rain tank",
+            "catchment": "roof",
+            "use": "farm",
+            "measurements": measurements,
+            "confirmed": True,
+            "reminder": now(hours=1),
+        },
+    )
+    assert api("/water/plans")[0]["reminder"]
+    for _ in range(2):
+        with transaction(write=True, system=True) as db:
+            upkeep(db, lambda **kw: now(hours=2, **kw))
+    assert api("/water/plans")[0]["reminder"] is None
+    assert (
+        sum(
+            n["message"] == "Routine water plan check due"
+            for n in api("/notifications")
+        )
+        == 1
+    )
+    assert not any(
+        n["message"] == "Routine water plan check due"
+        for n in api("/notifications", "citizen2")
+    )
+
+
 def test_T27_concurrent_water(api):
     s = api("/stock", "ngo", {"item": "water", "delta": 4, "note": "Verified drum"})
     requests = [demand(api, s), demand(api, s)]

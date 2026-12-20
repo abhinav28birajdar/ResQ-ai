@@ -24,7 +24,16 @@ class Form(BaseModel):
 
 Language = Literal["en", "hi", "mr"]
 Region = Literal["Pune", "Mumbai"]
-Hazard = Literal["flood", "earthquake", "landslide", "cyclone", "wildfire"]
+Hazard = Literal[
+    "flood",
+    "earthquake",
+    "landslide",
+    "cyclone",
+    "wildfire",
+    "heat",
+    "drought",
+    "storm",
+]
 Label = Annotated[str, Field(min_length=1, max_length=120)]
 Message = Annotated[str, Field(min_length=1, max_length=2400)]
 Latitude = Annotated[float, Field(ge=-90, le=90)]

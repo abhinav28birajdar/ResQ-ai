@@ -32,6 +32,7 @@ Use `python scripts/resq.py up` to reuse it after stopping. No services start at
 |`python scripts/resq.py migrate`|Reapply version checks and initialize missing exercise workspaces|
 |`python scripts/resq.py seed-demo`|Optionally add labeled practice stock once per local partner|
 |`python scripts/resq.py build`|With the preview stopped, compile and package the web frontend|
+|`python scripts/resq.py test-mobile`|Install the locked Expo dependencies and run native component and type checks|
 |`python scripts/resq.py test`|Run API, intelligence, packaging, TypeScript and ESLint checks|
 |`python scripts/resq.py e2e`|Run Chrome journeys with temporary services and storage|
 |`python scripts/resq.py verify`|Run test and e2e checks together|

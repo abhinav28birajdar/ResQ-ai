@@ -131,6 +131,56 @@ CARDS = {
         ),
     ),
 }
+CARDS.update(
+    {
+        "heat": (
+            ("Extreme heat", "भीषण गर्मी", "उष्णतेची लाट"),
+            (
+                "Avoid strenuous outdoor work in peak heat, especially noon to 3 pm. Never leave a child or pet in a parked vehicle.",
+                "तेज़ गर्मी में, खासकर दोपहर 12 से 3 बजे, बाहर भारी काम से बचें। खड़ी गाड़ी में बच्चे या पालतू जानवर को न छोड़ें।",
+                "कडक उन्हात, विशेषतः दुपारी १२ ते ३, बाहेर जड काम टाळा. उभ्या वाहनात मुले किंवा पाळीव प्राणी ठेवू नका.",
+            ),
+            (
+                "heat",
+                "extreme heat",
+                "heatwave",
+                "heat wave",
+                "लू",
+                "गर्मी",
+                "उष्णता",
+                "उष्णतेची लाट",
+            ),
+        ),
+        "drought": (
+            ("Drought planning", "सूखे की तैयारी", "दुष्काळाचे नियोजन"),
+            (
+                "Ask your local agriculture office about crops that need less water and whether drip or sprinkler irrigation suits your farm.",
+                "कम पानी वाली फसलों और खेत के लिए उपयुक्त टपक या फव्वारा सिंचाई पर स्थानीय कृषि कार्यालय की सलाह लें।",
+                "कमी पाणी लागणारी पिके आणि ठिबक किंवा तुषार सिंचनाबाबत स्थानिक कृषी कार्यालयाचा सल्ला घ्या.",
+            ),
+            ("drought", "dry spell", "सूखा", "सूखे", "दुष्काळ", "अवर्षण"),
+        ),
+        "storm": (
+            ("Thunderstorms and lightning", "आंधी और बिजली", "वादळ आणि वीज"),
+            (
+                "When you hear thunder, go inside a substantial building. Stay away from isolated trees and avoid using corded phones.",
+                "गरज सुनते ही पक्की इमारत के अंदर जाएँ। अकेले पेड़ से दूर रहें और तार वाले फोन का उपयोग न करें।",
+                "गडगडाट ऐकू येताच पक्क्या इमारतीत जा. एकट्या झाडापासून दूर राहा आणि तार असलेला फोन वापरू नका.",
+            ),
+            (
+                "storm",
+                "storms",
+                "lightning",
+                "thunderstorm",
+                "thunder",
+                "बिजली",
+                "आंधी",
+                "वीज",
+                "गडगडाट",
+            ),
+        ),
+    }
+)
 FALLBACK = (
     "No current, unambiguous guidance for this question. Check official local advice. For emergencies in India, call 112.",
     "इस सवाल के लिए स्पष्ट और अद्यतन निर्देश उपलब्ध नहीं हैं। स्थानीय प्रशासन की सलाह देखें। भारत में आपातकाल के लिए 112 पर कॉल करें।",
@@ -145,10 +195,14 @@ def library(language: str) -> list[dict]:
             "hazard": hazard,
             "title": title[i],
             "text": content[i],
-            "publisher": AUTHORITY
+            "publisher": "India Meteorological Department"
+            if hazard == "storm"
+            else AUTHORITY
             if hazard != "wildfire"
             else "District Gadchiroli, Government of Maharashtra",
-            "url": BASE + "dos-and-donts/"
+            "url": "https://mausam.imd.gov.in/Forecast/mcmarq/mcmarq_data/dos-donts-ts20252.pdf"
+            if hazard == "storm"
+            else BASE + "dos-and-donts/"
             if hazard != "wildfire"
             else "https://gadchiroli.gov.in/forest-fire/",
             "jurisdiction": "Maharashtra, India",

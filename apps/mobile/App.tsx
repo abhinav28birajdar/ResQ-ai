@@ -11,6 +11,12 @@ import {
   useColorScheme,
   StatusBar,
 } from "react-native";
+import {
+  useAudioRecorder,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+} from "expo-audio";
 import * as Location from "expo-location";
 import * as Images from "expo-image-picker";
 import { randomUUID } from "expo-crypto";
@@ -53,6 +59,38 @@ export default function App() {
     [contacts, directory] = useState<Contact[]>([]),
     [guide, help] = useState<Guidance>(),
     [notes, inbox] = useState<{ id: number; message: string }[]>([]);
+  const [voice, attach] = useState<string>(),
+    [recording, mark] = useState(false);
+  const recordingOwner = useRef<Vault | null>(null);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY, (status) => {
+    if (!status.isFinished && !status.hasError) return;
+    mark(false);
+    void setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+    const audio = status.url ? new File(status.url) : null;
+    try {
+      if (!recordingOwner.current || recordingOwner.current !== store.current)
+        return;
+      if (
+        status.hasError ||
+        !audio?.exists ||
+        !audio.size ||
+        audio.size > 5 * 1024 * 1024
+      )
+        throw Error();
+      attach(base64.encode(audio.bytesSync()));
+    } catch {
+      tell(
+        t(
+          "Voice unavailable. Continue with text.",
+          "आवाज़ उपलब्ध नहीं। लिखकर भेजें।",
+          "आवाज उपलब्ध नाही. मजकूर पाठवा.",
+        ),
+      );
+    } finally {
+      recordingOwner.current = null;
+      if (audio?.exists) audio.delete();
+    }
+  });
   const [photo, image] = useState<string>(),
     [gps, fix] = useState<Record<string, number | string>>({}),
     [mode, switchMode] = useState("login");
@@ -179,6 +217,13 @@ export default function App() {
     }
   }
   async function enter(s: Session) {
+    if (
+      !Number.isFinite(Date.parse(s.expires)) ||
+      Date.parse(s.expires) <= Date.now()
+    ) {
+      await saveSession(null);
+      throw Error("Session expired. Sign in again to resume.");
+    }
     const v = await vault(s.user.id);
     show(v.read());
     store.current = v;
@@ -212,21 +257,26 @@ export default function App() {
               jobs: j.jobs.map((a) => (a.id === item.id ? item : a)),
             });
           }
-          if (item.photo) {
-            temp = new File(Paths.cache, item.id + ".jpg");
+          for (const field of ["photo", "voice"] as const) {
+            const content = item[field];
+            if (!content) continue;
+            const ext = field === "photo" ? ".jpg" : ".m4a";
+            temp = new File(Paths.cache, item.id + ext);
             temp.create({ overwrite: true });
-            temp.write(base64.decode(item.photo));
+            temp.write(base64.decode(content));
             const body = new FormData();
             body.append("file", {
               uri: temp.uri,
-              type: "image/jpeg",
-              name: "photo.jpg",
+              type: field === "photo" ? "image/jpeg" : "audio/mp4",
+              name: field + ext,
             } as unknown as Blob);
             await api(
               "/reports/" + item.receipt + "/media",
               body,
-              item.id + "-photo",
+              item.id + "-" + field,
             );
+            if (temp.exists) temp.delete();
+            delete item[field];
           }
           const j = v.read();
           save(v, { ...j, jobs: j.jobs.filter((a) => a.id !== item.id) });
@@ -256,6 +306,7 @@ export default function App() {
     path: string,
     payload: Record<string, unknown>,
     file?: string,
+    audio?: string,
   ) {
     const v = store.current;
     if (!v) return;
@@ -265,17 +316,45 @@ export default function App() {
         path,
         payload,
         photo: file,
+        voice: audio,
         tries: 0,
         next: 0,
       };
     save(v, { ...j, jobs: [...j.jobs, job] });
     image(undefined);
+    attach(undefined);
     fix({});
     change({});
     page("reports");
     tell(t("Saved on device", "डिवाइस में सहेजा", "फोनवर जतन केले"));
     void flush().catch(() => tell("Offline · Pending"));
   }
+  useEffect(() => {
+    if (menu !== "sos" && recording) {
+      recordingOwner.current = null;
+      void recorder.stop().catch(() => mark(false));
+    }
+  }, [menu, recording, recorder]);
+  useEffect(() => {
+    if (!auth) return;
+    const expire = () => {
+      if (Date.parse(auth.expires) > Date.now()) return;
+      detach.current?.();
+      store.current = null;
+      sign(null);
+      inbox([]);
+      show(initial);
+      change({});
+      fix({});
+      image(undefined);
+      attach(undefined);
+      page("account");
+      tell("Session expired. Sign in again to resume.");
+      void saveSession(null);
+    };
+    const timer = setInterval(expire, 5000);
+    return () => clearInterval(timer);
+  }, [auth]);
   useEffect(() => {
     void restore()
       .then((s) => s && enter(s))
@@ -347,7 +426,38 @@ export default function App() {
       clearInterval(timer);
     };
   }, [region, lang]);
+  useEffect(() => {
+    if (!cloud || !auth) return;
+    let active = true;
+    const open = async (ref: string) => {
+      try {
+        const receipt = await api<{ kind: string }>(
+          "/routine/" + ref + "/observe",
+          {},
+        );
+        if (!active) return;
+        // Authorize again after a tap, even if the notification arrived before logout.
+        page(
+          ["tank_check", "farm_plan", "water_budget"].includes(receipt.kind)
+            ? "water"
+            : receipt.kind === "account_update"
+              ? "account"
+              : "home",
+        );
+        void flush().catch(() => {});
+      } catch {
+        if (active) tell("Update unavailable for this session.");
+      }
+    };
+    const stop = require("./push").listen(open);
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [auth]);
   const staff = auth?.user.role === "responder";
+  const mapsEnabled =
+    Platform.OS !== "android" || !!process.env.EXPO_PUBLIC_MAPS_ANDROID;
   const row = {
     flexDirection: "row" as const,
     flexWrap: "wrap" as const,
@@ -473,11 +583,11 @@ export default function App() {
       {menu === "water" && (
         <View style={card}>
           {[
-            ["area", "Area m²"],
-            ["rain", "Rain mm"],
-            ["efficiency", "Efficiency 0–1"],
-            ["capacity", "Capacity L"],
-            ["fill", "Fill L"],
+            ["area", t("Area m²", "क्षेत्र m²", "क्षेत्रफळ m²")],
+            ["rain", t("Rain mm", "बारिश mm", "पाऊस mm")],
+            ["efficiency", t("Efficiency 0–1", "दक्षता 0–1", "कार्यक्षमता 0–1")],
+            ["capacity", t("Capacity L", "क्षमता L", "क्षमता L")],
+            ["fill", t("Fill L", "मौजूदा पानी L", "सध्याचा साठा L")],
           ].map(([key, title]) => field(key, title))}
           {button(
             t("Calculate", "गणना करें", "गणना करा"),
@@ -549,6 +659,7 @@ export default function App() {
                         change({});
                         fix({});
                         image(undefined);
+                        attach(undefined);
                         page("home");
                       }),
                   },
@@ -644,9 +755,16 @@ export default function App() {
           {field("location", t("Landmark", "स्थान", "ठिकाण"))}
           {field("needs", "Needs")}
           <View style={row}>
-            {["flood", "cyclone", "wildfire", "landslide", "earthquake"].map(
-              (h) => button(h, () => change({ ...form, hazard: h })),
-            )}
+            {[
+              "flood",
+              "cyclone",
+              "wildfire",
+              "landslide",
+              "earthquake",
+              "heat",
+              "drought",
+              "storm",
+            ].map((h) => button(h, () => change({ ...form, hazard: h })))}
           </View>
           {button(
             gps.lat ? "✓ GPS" : "GPS",
@@ -668,7 +786,9 @@ export default function App() {
               }),
           )}
           {button(
-            photo ? "Remove photo" : "Add photo",
+            photo
+              ? t("Remove photo", "फ़ोटो हटाएँ", "फोटो काढा")
+              : t("Add photo", "फ़ोटो जोड़ें", "फोटो जोडा"),
             () =>
               void run(async () => {
                 if (photo) return image(undefined);
@@ -685,8 +805,52 @@ export default function App() {
               }),
           )}
           {button(
-            "Confirm drill · " + (form.hazard || "flood"),
+            recording
+              ? t("Stop recording", "रिकॉर्डिंग रोकें", "रेकॉर्डिंग थांबवा")
+              : voice
+                ? t("Remove voice note", "आवाज़ हटाएँ", "आवाज काढा")
+                : t(
+                    "Record voice · up to 45 s",
+                    "आवाज़ रिकॉर्ड करें · 45 सेकंड",
+                    "आवाज नोंदवा · 45 सेकंद",
+                  ),
+            () =>
+              void run(async () => {
+                if (recording) {
+                  await recorder.stop();
+                  return;
+                }
+                if (voice) return attach(undefined);
+                if (!(await requestRecordingPermissionsAsync()).granted)
+                  return tell(
+                    t(
+                      "Microphone denied. You can still type.",
+                      "माइक की अनुमति नहीं। लिखकर भेजें।",
+                      "माइकची परवानगी नाही. मजकूर पाठवा.",
+                    ),
+                  );
+                await setAudioModeAsync({
+                  allowsRecording: true,
+                  playsInSilentMode: true,
+                });
+                await recorder.prepareToRecordAsync();
+                recordingOwner.current = store.current;
+                recorder.record({ forDuration: 45 });
+                mark(true);
+              }),
+          )}
+          {button(
+            t("Confirm drill · ", "अभ्यास की पुष्टि · ", "सरावाची पुष्टी · ") +
+              (form.hazard || "flood"),
             () => {
+              if (recording)
+                return tell(
+                  t(
+                    "Stop recording first",
+                    "पहले रिकॉर्डिंग रोकें",
+                    "आधी रेकॉर्डिंग थांबवा",
+                  ),
+                );
               if (!form.description?.trim()) return tell("Add a description");
               enqueue(
                 "/reports",
@@ -699,6 +863,7 @@ export default function App() {
                   ...gps,
                 },
                 photo,
+                voice,
               );
             },
             true,
@@ -717,7 +882,13 @@ export default function App() {
               <View key={item.id} style={card}>
                 {line(
                   item.receipt
-                    ? "#" + item.receipt + " received · photo pending"
+                    ? "#" +
+                        item.receipt +
+                        t(
+                          " received · media pending",
+                          " प्राप्त · मीडिया बाकी",
+                          " मिळाले · माध्यम बाकी",
+                        )
                     : "On device · " + item.path,
                 )}
                 {line(item.error || "Pending")}
@@ -732,8 +903,18 @@ export default function App() {
                   })}
               </View>
             ))}
-            {button("Map / list", () => display(!map))}
-            {map && (
+            {mapsEnabled
+              ? button(t("Map / list", "नक्शा / सूची", "नकाशा / सूची"), () =>
+                  display(!map),
+                )
+              : line(
+                  t(
+                    "Map unavailable · list view",
+                    "नक्शा उपलब्ध नहीं · सूची",
+                    "नकाशा उपलब्ध नाही · यादी",
+                  ),
+                )}
+            {map && mapsEnabled && (
               <MapView
                 style={{ height: 240 }}
                 initialRegion={{
@@ -759,7 +940,7 @@ export default function App() {
                 {line("#" + r.id + " · " + r.status, true)}
                 {line(r.description)}
                 {line([r.location, r.priority, ...(r.needs || [])].join(" · "))}
-                {field("note" + r.id, "Note")}
+                {field("note" + r.id, t("Note", "टिप्पणी", "नोंद"))}
                 <View style={row}>
                   {(staff
                     ? r.status === "assigned"
@@ -769,15 +950,39 @@ export default function App() {
                         : []
                     : ["followup", "request_cancel", "dispute"]
                   ).map((action) =>
-                    button(action, () => {
-                      const note = form["note" + r.id];
-                      if (!note) return tell("Add a note");
-                      enqueue("/reports/" + r.id + "/actions", {
-                        note,
-                        version: r.version,
-                        action,
-                      });
-                    }),
+                    button(
+                      (
+                        {
+                          accept: t("Accept", "स्वीकार करें", "स्वीकारा"),
+                          handoff: t("Handoff", "सौंपें", "हस्तांतर करा"),
+                          note: t("Add note", "टिप्पणी जोड़ें", "नोंद जोडा"),
+                          resolve: t("Resolve", "समाधान", "निकाल नोंदवा"),
+                          followup: t("Follow up", "अपडेट दें", "पाठपुरावा"),
+                          request_cancel: t(
+                            "Request cancellation",
+                            "रद्द करने का अनुरोध",
+                            "रद्द करण्याची विनंती",
+                          ),
+                          dispute: t(
+                            "Request review",
+                            "समीक्षा माँगें",
+                            "पुनरावलोकन मागा",
+                          ),
+                        } as Record<string, string>
+                      )[action],
+                      () => {
+                        const note = form["note" + r.id];
+                        if (!note)
+                          return tell(
+                            t("Add a note", "टिप्पणी लिखें", "नोंद लिहा"),
+                          );
+                        enqueue("/reports/" + r.id + "/actions", {
+                          note,
+                          version: r.version,
+                          action,
+                        });
+                      },
+                    ),
                   )}
                 </View>
               </View>

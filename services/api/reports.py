@@ -8,12 +8,12 @@ import wave
 from collections import defaultdict
 from typing import Literal
 
-from cryptography.fernet import Fernet
 from fastapi import APIRouter, Query, Response, UploadFile
 from PIL import Image, UnidentifiedImageError
 from pydantic import AwareDatetime, Field
 from sqlalchemy import select
 
+from . import objects
 from .common import (
     DB,
     Actor,
@@ -33,7 +33,7 @@ from .common import (
     replay,
     require,
 )
-from .database import iso, key, now, scope
+from .database import iso, now, scope
 from .schema_v1 import (
     Assignment,
     Event,
@@ -632,7 +632,15 @@ def upload(report_id: int, file: UploadFile, db: DB, actor: Actor):
     )
     db.add(e)
     db.flush()
-    db.add(Media(evidence_id=e.id, content=Fernet(key()).encrypt(content)))
+    try:
+        record = objects.seal(content)
+    except objects.STORAGE_ERRORS:
+        require(
+            False,
+            "Storage unavailable. Your report is saved. Retry the attachment.",
+            503,
+        )
+    db.add(Media(evidence_id=e.id, content=record))
     enqueue(
         db,
         "media",
@@ -651,8 +659,12 @@ def download(evidence_id: int, db: DB, actor: Actor):
     require(actor.role != "citizen" or e.actor_id == actor.id)
     blob = db.scalar(select(Media.content).where(Media.evidence_id == e.id))
     require(blob, "Evidence unavailable", 404)
+    try:
+        data = objects.read(blob)
+    except objects.STORAGE_ERRORS:
+        require(False, "Private attachment unavailable. Retry later.", 503)
     return Response(
-        Fernet(key()).decrypt(blob),
+        data,
         media_type=e.type,
         headers={
             "Cache-Control": "private, no-store",

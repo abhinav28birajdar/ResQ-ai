@@ -2,7 +2,14 @@
 export type FeedRegion = "Pune" | "Mumbai";
 export type FeedLanguage = "en" | "hi" | "mr";
 export type FeedHazard =
-  "flood" | "earthquake" | "landslide" | "cyclone" | "wildfire";
+  | "flood"
+  | "earthquake"
+  | "landslide"
+  | "cyclone"
+  | "wildfire"
+  | "heat"
+  | "drought"
+  | "storm";
 export type Source = {
   name: string;
   url: string;

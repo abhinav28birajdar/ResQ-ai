@@ -19,6 +19,8 @@ Run `.venv\Scripts\python.exe -m pytest tests/test_burst.py -q`. Inspect artifac
 | Pending before restart / after recovery | 70 / 0 |
 | Duplicate / wrong district | 0 / 0 |
 
+A separate repeat with other local builds running took 9.263 s at 10.80 records/s. The second p50 was 8,830 ms and p95 and p99 were 8,973 ms. No duplicate or wrong-region delivery was observed in either run. Keep the workload and process-start overhead in mind when comparing these figures.
+
 Local infrastructure charges for this run were zero. Device electricity, labor, external connectivity and future cloud services are excluded. Cold interpreter startup dominates a short run. This sample cannot establish production throughput.
 
 ## Three-minute demonstration

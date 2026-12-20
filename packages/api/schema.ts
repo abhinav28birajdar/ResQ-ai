@@ -1028,7 +1028,7 @@ export interface components {
              * Hazard
              * @enum {string}
              */
-            hazard: "flood" | "earthquake" | "landslide" | "cyclone" | "wildfire";
+            hazard: "flood" | "earthquake" | "landslide" | "cyclone" | "wildfire" | "heat" | "drought" | "storm";
             /** Title */
             title: string;
             /** Message */
@@ -1355,7 +1355,7 @@ export interface components {
              * Hazard
              * @enum {string}
              */
-            hazard: "flood" | "earthquake" | "landslide" | "cyclone" | "wildfire";
+            hazard: "flood" | "earthquake" | "landslide" | "cyclone" | "wildfire" | "heat" | "drought" | "storm";
             /** Description */
             description: string;
             /**
@@ -2705,7 +2705,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string | null;
-                hazard?: ("flood" | "earthquake" | "landslide" | "cyclone" | "wildfire") | null;
+                hazard?: ("flood" | "earthquake" | "landslide" | "cyclone" | "wildfire" | "heat" | "drought" | "storm") | null;
                 since?: string | null;
                 until?: string | null;
                 bbox?: string | null;

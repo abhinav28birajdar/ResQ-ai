@@ -356,14 +356,21 @@ def main(task):
     ]:
         install(ML, "ml/requirements.txt")
         run(ML, "-m", "ml.run", task, *sys.argv[2:])
-    elif task == "mobile":
-        mobile=ROOT/"apps/mobile"
-        if not (mobile/"node_modules"/"expo").exists():
-            run(NPM,"ci","--no-audit",cwd=mobile)
-        run(NPM,"run","start","--","--localhost",cwd=mobile)
+    elif task in {"mobile", "test-mobile"}:
+        mobile = ROOT / "apps/mobile"
+        marker = mobile / "node_modules/.resq-lock"
+        digest = hashlib.sha256((mobile / "package-lock.json").read_bytes()).hexdigest()
+        if not (mobile / "node_modules/expo").exists() or not marker.exists() or marker.read_text() != digest:
+            run(NPM, "ci", "--no-audit", "--no-fund", "--prefer-offline", cwd=mobile)
+            marker.write_text(digest)
+        if task == "test-mobile":
+            run(NPM, "run", "typecheck", cwd=mobile)
+            run(NPM, "test", cwd=mobile)
+        else:
+            run(NPM, "run", "start", "--", "--localhost", cwd=mobile)
     else:
         raise SystemExit(
-            "Tasks: doctor setup start up down restart status migrate seed-demo build test e2e verify measure audit package voice damage import-pair outlook impacts data-small data-full train-smoke train evaluate validate assets mobile"
+            "Tasks: doctor setup start up down restart status migrate seed-demo build test e2e verify measure audit package voice damage import-pair outlook impacts data-small data-full train-smoke train evaluate validate assets mobile test-mobile"
         )
 
 

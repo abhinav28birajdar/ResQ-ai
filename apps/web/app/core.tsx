@@ -14,6 +14,9 @@ import {
   RefreshCw,
   ArrowUpRight,
   CloudRain,
+  ThermometerSun,
+  Sprout,
+  CloudLightning,
   Waves,
   Activity,
   Mountain,
@@ -36,6 +39,9 @@ export const hazards: Hazard[] = [
   "cyclone",
   "landslide",
   "wildfire",
+  "heat",
+  "drought",
+  "storm",
 ];
 export const symbols = {
   flood: Waves,
@@ -43,6 +49,9 @@ export const symbols = {
   landslide: Mountain,
   cyclone: Tornado,
   wildfire: Flame,
+  heat: ThermometerSun,
+  drought: Sprout,
+  storm: CloudLightning,
   weather: CloudRain,
 };
 export type Side =
@@ -290,6 +299,9 @@ export function hazardName(h: Hazard | "weather", t: Translate) {
     earthquake: t("Earthquake", "भूकंप", "भूकंप"),
     landslide: t("Landslide", "भूस्खलन", "दरड कोसळणे"),
     cyclone: t("Cyclone", "चक्रवात", "चक्रीवादळ"),
+    heat: t("Extreme heat", "भीषण गर्मी", "उष्णतेची लाट"),
+    drought: t("Drought", "सूखा", "दुष्काळ"),
+    storm: t("Thunderstorm", "आंधी और बिजली", "वादळ आणि वीज"),
     wildfire: t("Wildfire", "जंगल की आग", "वणवा"),
     weather: t("Weather", "मौसम", "हवामान"),
   }[h];

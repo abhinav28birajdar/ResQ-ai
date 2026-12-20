@@ -10,7 +10,7 @@ Prefix paths with /api/v1. Browser requests use a same-origin session cookie. Na
 - POST /feedback {kind:"feedback"|"abuse",message,consent?:boolean}. GET /notifications → [{id,created_at,message,read,report_id,alert_id}]. POST /notifications/read {} marks current workspace messages read.
 - GET /shelters → [{id,name,region,location,lat,lng,capacity:number|null,verified,updated_at}]. Drill facilities only. POST /shelters (admin) {id?,name,location,lat,lng,capacity?:number|null,verified:boolean}.
 - GET /alerts → published unexpired regional alerts (operator also sees drafts, cancelled and expired). Each {id,hazard,title,message,translations:{hi?:string,mr?:string},region,expires_at,status,version,created_at,updated_at}. POST /alerts (operator) {hazard,title,message,translations?,expires_at} → draft. POST /alerts/{id}/actions {version,action:"publish"|"correct"|"cancel"|"expire",note,title?,message?,translations?,expires_at?}. Correct applies immediately on human confirmation and requires title and message.
-- Hazard names are flood, earthquake, landslide, cyclone, wildfire.
+- Hazard names are flood, earthquake, landslide, cyclone, wildfire, heat, drought and storm.
 
 ## Reports
 
@@ -38,6 +38,19 @@ GET /relief → {organizations:[{id,name}],stock:[{id,org_id,item,quantity,commi
 GET /admin → {audit:[{id,created_at,role,action,target,changes}],jobs:[{id,kind,status,attempts,error,updated_at}],feedback:[{id,kind,message,status,consent,created_at}],members:[{id,name,role,approved}],sources:[{id,name,status,updated_at}]}. POST /admin/{kind}/{id} {action,note} where kind/action are jobs/retry, feedback/close, members/approve, members/suspend, sources/enable or sources/disable. Source controls affect local analysis only. Admin cannot change admin membership or suspend citizen reporting.
 
 Admin responses include regional notification counts by workspace role and read state, without message contents. Audit entries include the actor's numeric workspace ID. Moderation reasons are encrypted before storage and decoded for this view.
+
+## Regional notifications and district messages
+
+- POST /areas stores the selected tag and region. Supply both coordinates or neither. A current location requires recent capture time and expires after 15 minutes. GET /areas lists the user's active choices and DELETE /areas/{tag} removes a choice.
+- GET /regional returns available in-app deliveries. POST /regional/{item}/{state} records received, opened or acknowledged. The delivery phase and revision distinguish reminders from corrections and cancellations.
+- POST /routine updates the daily and weekly switches, local hour and quiet window. GET /routine reads them. POST /routine/register requires consent, language and a device token. DELETE /routine/register unlinks the device. GET /routine/history lists delivery attempts. POST /routine/{identity}/observe confirms a provider-accepted item for the same installation. Never put a provider token in a URL.
+- GET /threads shows conversations visible to the session. POST /threads requires category, region, language, text and confirmed=true. Use an unmapped region if the recipient is uncertain. POST /threads/{item}/posts also requires explicit confirmation and POST /threads/{item}/read marks the thread read. A private draft never creates a thread.
+
+## Water
+
+POST /water/calculate accepts area in square metres, rainfall in millimetres, efficiency from zero to one, measured capacity and fill in litres. Optional losses, demand and reserve are litres. Supply at most seven daily forecast rainfall values. For rectangle use length, width and depth in metres. For cylinder the width field holds the radius. Output includes spare capacity before collection, stored and overflowing volumes, cover, scenarios and daily closing balances.
+
+POST /water/plans requires a citizen, an idempotency key, name, use, catchment, measurements and explicit confirmation. Optional reminder is a future timestamp with offset. GET /water/plans returns the remaining reminder time, cleared once queued. DELETE /water/plans/{item} removes an owned plan.
 
 ## Refresh events
 

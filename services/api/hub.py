@@ -132,7 +132,7 @@ def save(body: Profile, db: DB, actor: Actor):
 @router.get("/water/plans")
 def plans(db: DB, actor: Actor):
     return [
-        {"id": p.id, **json.loads(p.details)}
+        {"id": p.id, **json.loads(p.details), "reminder": p.reminder}
         for p in db.scalars(
             select(Plan).where(Plan.uid == actor.id).order_by(Plan.id.desc()).limit(100)
         )

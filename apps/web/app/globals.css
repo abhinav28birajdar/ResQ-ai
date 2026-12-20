@@ -1019,6 +1019,9 @@ footer button:hover {
 .map-pin.weather {
   background: #2973be;
 }
+.map-pin.heat,
+.map-pin.drought,
+.map-pin.storm,
 .map-pin.wildfire {
   background: #db5333;
 }

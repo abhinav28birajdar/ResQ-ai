@@ -76,6 +76,29 @@ def test_T14_verified_loop(api, monkeypatch):
     api("/workspace", status=401)
     api("/auth/login", body=details, status=401)
     details["password"] = new
+    api.client.cookies.clear()
+    android = {"host": "10.0.2.2:8181", "x-resq-region": "Pune"}
+    assert api.client.get("/api/v1/health", headers=android).status_code == 200
+    native = api.client.post(
+        "/api/v1/auth/login",
+        json={**details, "native": True, "device": "android"},
+        headers=android,
+    )
+    assert native.status_code == 200 and not native.cookies
+    auth = native.json()
+    headers = {
+        **android,
+        "authorization": "Bearer " + auth["token"],
+        "x-resq-account": str(auth["user"]["id"]),
+    }
+    assert (
+        api.client.get("/api/v1/workspace", headers=headers).json()["role"] == "citizen"
+    )
+    assert (
+        api.client.post("/api/v1/auth/logout", headers=headers, json={}).status_code
+        == 200
+    )
+    assert api.client.get("/api/v1/workspace", headers=headers).status_code == 401
     login("citizen")
     api("/auth/logout", body={})
     api("/workspace", status=403)
