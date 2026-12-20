@@ -4,6 +4,8 @@ The portable launcher runs the exercise on a local computer. See the [current ve
 
 ## Render preview
 
+The reviewed single-service configuration can also be applied in **New → Web Service → Public Git Repository**. Match the repository, master, Docker runtime, root context, ./infra/render.Dockerfile and /api/v1/ready. Select **Free** explicitly and verify a $0 monthly estimate. Disable Auto-Deploy. The image and its launcher set the isolated demo mode. Never connect an existing database or provide private credentials. The Render image CI job runs the production container with a 512 MB memory cap and checks the UI, revision, worker and database before manual deployment.
+
 [Render dashboard](https://dashboard.render.com/) → New Blueprint → connect the reviewed master revision of this repository and inspect [render.yaml](../render.yaml). Confirm a dedicated workspace, a free web service, no payment and no unrelated resource changes. The Docker build uses Node and Python, launches a private FastAPI on loopback and exposes only Next on the assigned port. Automatic deployment is disabled. Apply only reviewed commits. Use an isolated service name if there is any conflict.
 
 The preview builds a fresh database in temporary storage. A browser receives a Secure HttpOnly random cookie on the home page. The first write clones a migrated template. No remote database, private records, provider credentials, persistent disk, separate worker or Firebase project belongs in this public exercise. Up to 64 temporary sessions are active at once. An idle session is reclaimed after an hour without writes. A restart erases the instance. The worker runs in process and stops during sleep.

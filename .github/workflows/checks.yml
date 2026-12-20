@@ -6,6 +6,36 @@ on:
 permissions:
   contents: read
 jobs:
+  render-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the isolated Render image
+        run: docker build --file infra/render.Dockerfile --tag resq-render:check .
+      - name: Start the production image and check the UI, migration and worker
+        run: |
+          set -eu
+          docker run -d --name resq-render --memory=512m -p 127.0.0.1:10323:10000 \
+            -e PORT=10000 -e RENDER_EXTERNAL_URL=https://resq-ci.invalid \
+            -e RENDER_GIT_COMMIT="$GITHUB_SHA" -e RESQ_OFFLINE=1 resq-render:check
+          origin=http://127.0.0.1:10323
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 3 --max-time 15 "$origin/api/v1/ready" | jq -e '.status == "ok"'
+          curl -fsS "$origin/" -o /tmp/resq-home.html
+          grep -Fq 'ResQ AI' /tmp/resq-home.html
+          for i in {1..12}; do
+            curl -fsS "$origin/api/v1/deployment" -o /tmp/resq-health.json
+            if jq -e '.worker' /tmp/resq-health.json; then break; fi
+            sleep 1
+          done
+          jq -e --arg sha "$GITHUB_SHA" \
+            '.demo and .worker and .migration == "007" and .revision == $sha and .external_emergency_delivery == "unavailable"' /tmp/resq-health.json
+      - if: failure()
+        run: docker logs --tail 60 resq-render
+      - if: always()
+        run: docker rm -f resq-render || true
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -56,4 +56,17 @@ def test_T18_build_context_and_review_gate():
     assert release["needs"] == "checks" and "inputs.approval" in release["if"]
     assert review["permissions"] == {"contents": "read"}
     ci = load(".github/workflows/checks.yml")
-    assert set(ci["jobs"]) == {"backend", "web"}
+    assert set(ci["jobs"]) == {"backend", "web", "render-image"}
+    steps = ci["jobs"]["render-image"]["steps"]
+    commands = "\n".join(step.get("run", "") for step in steps)
+    for required in (
+        "docker build --file infra/render.Dockerfile",
+        "docker run",
+        "--memory=512m",
+        "/api/v1/ready",
+        "/api/v1/deployment",
+        ".worker",
+        ".revision == $sha",
+        '.external_emergency_delivery == "unavailable"',
+    ):
+        assert required in commands

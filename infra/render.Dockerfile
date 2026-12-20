@@ -10,6 +10,10 @@ FROM python:3.12-slim-bookworm
 WORKDIR /opt/resq
 ENV NODE_ENV=production PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 RESQ_HOSTED=1
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 libstdc++6 \
+    && rm -rf /var/lib/apt/lists/* \
+    && node --version
 COPY requirements.txt ./
 RUN python -m pip install --disable-pip-version-check --no-cache-dir -r requirements.txt && python -m pip check && useradd -r -u 10001 resq
 COPY services/ ./services/
@@ -19,5 +23,6 @@ COPY --from=build /opt/resq/apps/web/node_modules ./apps/web/node_modules
 COPY apps/web/public/ ./apps/web/public/
 COPY apps/web/package.json apps/web/next.config.mjs ./apps/web/
 USER resq
+RUN node apps/web/node_modules/next/dist/bin/next --version
 EXPOSE 10000
 CMD ["python","infra/render.py"]
