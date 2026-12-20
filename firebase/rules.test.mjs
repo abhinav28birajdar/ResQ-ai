@@ -1,0 +1,42 @@
+import {initializeTestEnvironment,assertFails,assertSucceeds} from "@firebase/rules-unit-testing";
+import {initializeApp,deleteApp} from "firebase/app";
+import {connectAuthEmulator,getAuth,createUserWithEmailAndPassword,getIdToken,signOut,signInWithEmailAndPassword} from "firebase/auth";
+import {doc,setDoc,getDoc} from "firebase/firestore";
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+const projectId="demo-resq", app=initializeApp({apiKey:"demo-resq",projectId});
+const env=await initializeTestEnvironment({projectId});
+try {
+ const auth=getAuth(app);
+ connectAuthEmulator(auth,"http://127.0.0.1:9099",{disableWarnings:true});
+ const email=randomUUID()+"@example.org",pw=randomUUID();
+ const {user}=await createUserWithEmailAndPassword(auth,email,pw);
+ assert.equal(user.emailVerified,false);
+ await signOut(auth);
+ await assert.rejects(signInWithEmailAndPassword(auth,email,randomUUID()));
+ await signInWithEmailAndPassword(auth,email,pw);
+ assert.ok(await getIdToken(auth.currentUser,true));
+ const uid=user.uid;
+ const trusted=(time)=>env.withSecurityRulesDisabled(async c=>{
+ const db=c.firestore();
+ await setDoc(doc(db,"access",uid),{enabled:true,revokedBefore:time});
+ await setDoc(doc(db,"users",uid,"inbox","1"),{kind:"tank_check"});
+ });
+ await trusted(0);
+ const ctx=(who,verified=true)=>env.authenticatedContext(who,{email_verified:verified,auth_time:100}).firestore();
+ const db=ctx(uid),pref=d=>doc(d,"preferences",uid),value={language:"mr",contrast:false,largeText:true};
+ await assertSucceeds(setDoc(pref(db),value));
+ await assertFails(setDoc(pref(db),{...value,role:"admin"}));
+ await assertFails(setDoc(pref(ctx(uid,false)),value));
+ await assertFails(getDoc(pref(ctx("someone-else"))));
+ await assertFails(getDoc(pref(env.unauthenticatedContext().firestore())));
+ await assertFails(setDoc(doc(db,"access",uid),{enabled:true}));
+ const item=doc(db,"users",uid,"inbox","1");
+ await assertSucceeds(getDoc(item));
+ await assertFails(setDoc(item,{kind:"alert"}));
+ await assertFails(setDoc(doc(db,"reports","1"),{uid}));
+ await trusted(100);
+ await assertFails(getDoc(pref(db)));
+ await assertFails(getDoc(item));
+ console.log("PASS Auth emulator sign-in and rejection, Firestore owner, verification, privilege, inbox and stale-session rules");
+}finally{await env.cleanup();await deleteApp(app)}

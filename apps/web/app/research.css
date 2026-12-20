@@ -1,0 +1,133 @@
+.research,
+.research .panel,
+.research .between {
+  min-width: 0;
+  max-width: 100%;
+}
+.research .between,
+.research .row {
+  flex-wrap: wrap;
+}
+.research .panel {
+  overflow: hidden;
+}
+.research p {
+  line-height: 1.65;
+}
+.research .rs-map {
+  max-height: 510px;
+  overflow: auto;
+  border-radius: 14px;
+  background: #2f3a3b;
+}
+.rs-map img {
+  max-width: none;
+  height: auto;
+  display: block;
+  image-rendering: pixelated;
+}
+.rs-layers {
+  gap: 6px;
+}
+.rs-layers button {
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--green);
+  font-weight: 540;
+  font-size: 14px;
+}
+.rs-layers button[aria-pressed="true"] {
+  background: var(--green);
+  color: var(--paper);
+}
+.rs-legend i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  vertical-align: baseline;
+  border-radius: 3px;
+  margin-right: 5px;
+  border: 1px solid #8886;
+}
+.research .rs-zoom {
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: row;
+}
+.rs-zoom input {
+  accent-color: var(--green);
+  width: 120px;
+  padding: 0;
+}
+.rs-scroll {
+  overflow: auto;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.rs-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.rs-scroll th,
+.rs-scroll td {
+  text-align: right;
+  padding: 12px 10px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+.rs-scroll th {
+  font-weight: 570;
+}
+.rs-scroll th:first-child {
+  text-align: left;
+}
+.rs-scroll thead th {
+  color: var(--muted);
+  font-size: 13px;
+}
+.rs-scroll tbody tr:hover {
+  background: var(--soft);
+}
+.rs-bar {
+  display: inline-block;
+  vertical-align: middle;
+  width: 62px;
+  height: 6px;
+  background: var(--line);
+  border-radius: 6px;
+  margin-left: 8px;
+  overflow: hidden;
+}
+.rs-bar i {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+.rs-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  gap: 10px;
+}
+.rs-stats > div {
+  display: grid;
+  gap: 4px;
+  padding: 13px 16px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.rs-stats strong {
+  font-size: 23px;
+  letter-spacing: -0.04em;
+}
+.research summary {
+  font-weight: 550;
+  color: var(--green);
+  padding-block: 9px;
+}
+.research .btn {
+  width: fit-content;
+  text-decoration: none;
+}

@@ -1,8 +1,14 @@
 # ResQ-ai
 
-A responsive local web application for disaster awareness and supervised response exercises in Pune and Mumbai. It combines real public weather and hazard observations, offline reporting, response coordination, relief inventory and four historical research studies. English, Hindi and Marathi are available in the main citizen flows.
+ResQ combines regional weather and hazard information, encrypted offline reporting, district response exercises, water storage planning and historical flood research for Pune and Mumbai. The browser app uses Next.js, FastAPI and a SQL worker. The Expo client targets Android and iOS.
 
-**No emergency service receives an SOS from this installation.** It is a shared exercise on a trusted computer. Anyone who can reach it can change workspaces. Keep it on loopback, use fictional details and permitted exercise files, and consult [official emergency resources](docs/SAFETY.md) for real events.
+**No emergency service receives an SOS from this installation.** Use only fictional records. Follow [official resources](docs/SAFETY.md) in a real emergency.
+
+[Accounts](docs/ACCOUNTS.md) · [Mobile and deployment](docs/RELEASE.md) · [Case study and measurements](docs/PORTFOLIO.md) · [Verification](docs/STATUS.md)
+
+![ResQ regional home](docs/images/home.png)
+
+[Water planning screenshot](docs/images/water.png) · [System and data flow](docs/ARCHITECTURE.md)
 
 ## Start on Windows
 
@@ -12,9 +18,9 @@ From the project root in PowerShell with Python 3.12, Node and npm on PATH, run
 python scripts/resq.py start
 ```
 
-This checks pinned dependencies, installs them into the project on first use, applies migrations, builds the web application, launches the native processes and checks readiness. First setup needs internet access and may take several minutes. No cloud key, GPU, Docker or user registration is required. Use the printed address, normally [the home page](http://127.0.0.1:3000/) and [API documentation](http://127.0.0.1:8181/docs). The launcher chooses an available port if the preferred one is occupied. Use the numeric loopback host throughout.
+This checks pinned dependencies, installs them into the project on first use, applies migrations, builds the web application, launches the native processes and checks readiness. First setup needs internet access and may take several minutes. Public browsing requires no account, cloud key, GPU or Docker. Use the printed address, normally [the home page](http://127.0.0.1:3000/) and [API documentation](http://127.0.0.1:8181/docs). The launcher chooses an available port if the preferred one is occupied. Use the numeric loopback host throughout.
 
-This workspace already has a production web build. Use `python scripts/resq.py up` to reuse it after stopping. No services start at login. The launcher runs Next.js, FastAPI and a local worker. SQLite, encrypted evidence and logs live under the ignored `.local` directory. The same Python runner supports POSIX with Python 3.12 and compatible platform packages. Only the Windows build was exercised here.
+Use `python scripts/resq.py up` to reuse it after stopping. No services start at login. The launcher runs Next.js, FastAPI and a local worker. SQLite, encrypted evidence and logs live under the ignored `.local` directory. The same Python runner supports POSIX with Python 3.12 and compatible platform packages. Only the Windows build was exercised here.
 
 |Command from the project root|Purpose|
 |---|---|
@@ -35,10 +41,10 @@ This workspace already has a production web build. Use `python scripts/resq.py u
 
 ## Try the exercise
 
-1. Select the same city in each browser tab. Use the globe to change language. Choose **Send SOS**, submit a short practice report and open **My reports**. Saved locally means that receipt is still pending.
-2. In another tab choose **More → Command centre**. Open the report, review evidence, acknowledge with a reason and priority, then assign a field team. In **More → Field response**, select that team, accept and resolve it. Review the history on the citizen tab.
-3. Use **Supplies** and **Relief partners** to review a request, pledge or reserve exercise stock and record a delivery. **Administration** covers the roster, moderation, jobs and audit records. **Flood research** displays published experiments.
-4. Open the bell in the desired workspace and opt into private browser notifications. Keep that tab open. The app shows updates for weather, public disaster events and local SOS activity. Permission denial leaves the inbox available. No report data is sent to public feeds.
+1. Public contacts, guides and weather are available immediately. Open Water and try the catchment example. Change the tank size to see how it affects overflow.
+2. Create a local account with **More → Account**. Use the [local mailbox and staff enrollment procedure](docs/ACCOUNTS.md). Use different browser profiles for a citizen, operator and responder.
+3. Submit a fictional drill request. Review, assign, accept and resolve it with the approved staff profiles. Try **District help** for a separate private conversation.
+4. Run `python scripts/resq.py mobile` for an Expo development client. See the [mobile instructions](docs/RELEASE.md) and [Firebase setup](firebase/README.md). Use the [three-minute demo](docs/PORTFOLIO.md) for the complete exercise.
 
 See the [user and administrator guide](docs/USER-GUIDE.md) for offline practice, conflicts, consent and cleanup. The [deployment and recovery runbook](docs/OPERATIONS.md) covers manual processes, environment variables, backup and restoration, troubleshooting and local container deployment.
 
@@ -74,6 +80,6 @@ The optional speech task fetches a pinned local speech model. The clean-copy tes
 |Public information|[Source notes](docs/SAFETY.md), [intelligence evaluations](docs/INTELLIGENCE.md)|
 |Experiments|[Reproduction](research/README.md), [cards](research/CARDS.md), [paper](research/PAPER.md), [figure](research/comparison.svg), [presentation and demo](research/DEMO.md)|
 |Additional studies|[Paired images](ml/damage/README.md), [high river flow](ml/outlook/README.md), [recorded human impact](research/IMPACTS.md)|
-|Operations|[Runbook](docs/OPERATIONS.md), [release review](docs/RELEASE.md), [local evidence](artifacts/)|
+|Operations|[Runbook](docs/OPERATIONS.md), [release review](docs/RELEASE.md)|
 
 For another folder, unpack `artifacts/resq-source.zip` into a new location and run `python scripts/resq.py start` inside its `ResQ AI` directory. The research and speech outputs are optional local downloads. The unsigned `artifacts/resq-web.zip` contains the compiled Next.js frontend, public assets, font notices and its package manifests. The API, worker, dependencies and local studies remain separate. Start the complete project from the source directory. Data, keys, study products and evidence are ignored by Git. Keep the original package and dataset licenses with any permitted distribution.

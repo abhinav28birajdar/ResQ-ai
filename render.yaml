@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: resq-ai-drill
+    runtime: docker
+    repo: https://github.com/abhinav28birajdar/ResQ-ai
+    branch: master
+    plan: free
+    autoDeployTrigger: off
+    healthCheckPath: /api/v1/ready
+    dockerfilePath: ./infra/render.Dockerfile
+    dockerContext: .
+    envVars:
+      - key: RESQ_HOSTED
+        value: "1"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"

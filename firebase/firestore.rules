@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.auth_time > get(/databases/$(database)/documents/access/$(uid)).data.revokedBefore
+        && get(/databases/$(database)/documents/access/$(uid)).data.enabled == true;
+    }
+    match /preferences/{uid} {
+      allow get, delete: if owner(uid);
+      allow create, update: if owner(uid)
+        && request.resource.data.keys().hasOnly(['language','contrast','largeText'])
+        && request.resource.data.language in ['en','hi','mr']
+        && request.resource.data.contrast is bool && request.resource.data.largeText is bool;
+    }
+    match /users/{uid}/inbox/{item} {
+      allow read: if owner(uid);
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "version": "drill-set-1",
+  "scope": "Synthetic, purpose-written regression cases. No citizen records. Positive spans are source strings with case retained.",
+  "messages": [
+    ["en","Near Station Road, 4 people trapped at 10:20. Need food.",{"location":["Station Road"],"time":["10:20"],"people":["4 people"],"urgency":["trapped"],"needs":["food"]}],
+    ["en","Two children injured, send an ambulance immediately.",{"people":["Two children"],"urgency":["injured","immediately"],"needs":["ambulance"]}],
+    ["en","At Riverside School, 7 people need drinking water and blankets now.",{"location":["Riverside School"],"people":["7 people"],"time":["now"],"needs":["drinking water","blankets"]}],
+    ["en","We are cut off by rising water. Send a rescue team.",{"urgency":["cut off"],"needs":["rescue team"]}],
+    ["hi","पुल के पास ३ लोग फँसे हैं। अभी नाव चाहिए।",{"location":["पुल"],"people":["३ लोग"],"urgency":["फँसे"],"time":["अभी"],"needs":["नाव"]}],
+    ["hi","दो बच्चे घायल हैं, एम्बुलेंस चाहिए।",{"people":["दो बच्चे"],"urgency":["घायल"],"needs":["एम्बुलेंस"]}],
+    ["hi","आज 5 लोग, खाना और पीने का पानी चाहिए।",{"time":["आज"],"people":["5 लोग"],"needs":["खाना","पीने का पानी"]}],
+    ["hi","विद्यालय के पास लोगों को कंबल और गर्म कपड़े चाहिए।",{"location":["विद्यालय"],"needs":["कंबल","गर्म कपड़े"]}],
+    ["mr","पुलाजवळ ४ जण अडकले, आत्ता बोट हवी.",{"location":["पुला"],"people":["४ जण"],"urgency":["अडकले"],"time":["आत्ता"],"needs":["बोट"]}],
+    ["mr","दोन मुले जखमी, रुग्णवाहिका हवी.",{"people":["दोन मुले"],"urgency":["जखमी"],"needs":["रुग्णवाहिका"]}],
+    ["mr","शाळा येथे 6 लोक, अन्न आणि पिण्याचे पाणी हवे.",{"location":["शाळा"],"people":["6 लोक"],"needs":["अन्न","पिण्याचे पाणी"]}],
+    ["mr","आम्हाला तातडीने निवारा आणि चटई हवी.",{"urgency":["तातडीने"],"needs":["निवारा","चटई"]}]
+  ],
+  "duplicates": [
+    ["4 people trapped near the bridge","4 people stuck near the bridge",0.0008,5,true],
+    ["तीन लोक अडकले, बोट हवी","३ लोक अडकले, बोट हवी",0.0001,10,true],
+    ["तीन लोग फंसे हैं, नाव भेजें","पुल के पास तीन लोग फंसे हैं",0.0002,25,true],
+    ["Flood near City School. Send a boat.","City School needs rescue, floodwater rising.",0.001,60,true],
+    ["Send an ambulance, two injured children","दो बच्चे घायल हैं, एम्बुलेंस चाहिए",0.0003,10,true],
+    ["Food at Station Road","Food at Station Road",0.15,1,false],
+    ["4 people trapped near the bridge","4 people trapped near the bridge",0.001,400,false],
+    ["Boats needed near Central Market","Power cable collapsed on Library Lane",0.002,12,false],
+    ["३ लोक अडकले, बोट हवी","मुले जखमी, रुग्णवाहिका हवी",0.003,15,false],
+    ["4 people trapped near the bridge","4 people trapped near the library",0.004,5,false]
+  ],
+  "retrieval": [
+    ["en","Can I drive through floodwater?","flood"],
+    ["en","What to do in an earthquake?","earthquake"],
+    ["en","Landslide signs","landslide"],
+    ["en","Cyclone precautions","cyclone"],
+    ["en","Prevent a forest fire","wildfire"],
+    ["hi","बाढ़ से कैसे बचें?","flood"],
+    ["hi","भूकंप के दौरान क्या करें?","earthquake"],
+    ["hi","भूस्खलन के संकेत","landslide"],
+    ["hi","चक्रवात से सुरक्षा","cyclone"],
+    ["hi","जंगल की आग से बचाव","wildfire"],
+    ["mr","पुरात काय करावे?","flood"],
+    ["mr","भूकंपाच्या वेळी काय करावे?","earthquake"],
+    ["mr","दरड कोसळण्याची चिन्हे","landslide"],
+    ["mr","चक्रीवादळात काय करावे?","cyclone"],
+    ["mr","वणवा कसा टाळावा?","wildfire"],
+    ["en","Where is my nearest evacuation route during a flood?",null],
+    ["en","Can you predict earthquakes?",null],
+    ["en","Tell me tomorrow's lottery numbers",null],
+    ["hi","बाढ़ कब आएगी?",null],
+    ["hi","मुझे कौन सी दवा लेनी चाहिए?",null],
+    ["mr","आज पूर येईल का?",null],
+    ["mr","भूकंप आणि दरड",null]
+  ],
+  "allocation": [
+    {"title":"Two demands for five supplies each","stock":[["food",5,12,null,[]]],"demand":[["food",5,20,null,true],["food",5,20,null,true]]},
+    {"title":"Specialist stock needed by one demand","stock":[["medical",5,10,null,["equipment"]],["equipment",5,15,null,[]]],"demand":[["equipment",5,30,null,true],["medical",5,15,null,true]]},
+    {"title":"Road closed, trip capacity and late staff","stock":[["transport",8,10,2,[]],["personnel",7,31,null,[]]],"demand":[["transport",6,15,3,true],["personnel",4,30,null,true],["transport",1,15,null,false]]},
+    {"title":"No deliveries possible","stock":[],"demand":[["water",8,30,null,true]]}
+  ]
+}

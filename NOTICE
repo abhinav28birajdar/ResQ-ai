@@ -1,0 +1,9 @@
+ResQ-ai
+
+Original project code is distributed under the Apache License, Version 2.0.
+Third-party dependencies, fonts, data and images retain their own terms.
+Inter and Instrument Serif license notices are in apps/web/public/licenses.
+© OpenStreetMap contributors. Map data and tile service policies are linked in docs/SAFETY.md.
+Weather data by Open-Meteo. Attribution and usage terms apply.
+Research dataset references, provenance, licensing limits and model caveats are in research/.
+Raw research datasets, model checkpoints, credentials and private records are excluded.

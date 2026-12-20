@@ -1,0 +1,66 @@
+name: resq-local
+x-service: &service
+  image: resq-api:local
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  volumes:
+    - drill-data:/var/lib/resq
+  environment:
+    RESQ_ORIGIN: "http://127.0.0.1:${RESQ_WEB_PORT:-3000}"
+services:
+  migrate:
+    <<: *service
+    build:
+      context: .
+      dockerfile: infra/api.Dockerfile
+    command: ["python", "-m", "services.api.migrate"]
+    network_mode: none
+  api:
+    <<: *service
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8181/api/v1/ready', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+  worker:
+    <<: *service
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["python", "-m", "services.worker"]
+    network_mode: none
+  web:
+    image: resq-web:local
+    build:
+      context: .
+      dockerfile: infra/web.Dockerfile
+    init: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    environment:
+      RESQ_API: http://api:8181
+      RESQ_ORIGIN: "http://127.0.0.1:${RESQ_WEB_PORT:-3000}"
+      RESQ_RESEARCH: /research
+      RESQ_DAMAGE: /damage
+    volumes:
+      - ./artifacts/research:/research:ro
+      - ./artifacts/damage:/damage:ro
+      - ./artifacts/damage:/damage:ro
+    ports:
+      - "127.0.0.1:${RESQ_WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 6s
+      retries: 10
+      start_period: 15s
+volumes:
+  drill-data:

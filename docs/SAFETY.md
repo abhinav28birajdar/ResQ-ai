@@ -1,0 +1,45 @@
+# Public information and safe use
+
+This local web release is for supervised exercises in Pune and Mumbai. Nobody at an emergency service monitors its SOS inbox. Reports, assignments, supply commitments and drill alerts stay in the local installation. A server receipt confirms storage alone. The browser may show real public source observations alongside exercises. Read each event's publisher, area, timestamp and drill label.
+
+## Help in Maharashtra
+
+For immediate emergency assistance in India, call **112**. In Maharashtra, **108** is the ambulance service and **1070** is the disaster response and relief line. The [Maharashtra State Disaster Management Authority](https://sdma.maharashtra.gov.in/en/) and [Relief and Rehabilitation Department](https://rnr.maharashtra.gov.in/en/) list these numbers. The [National Health Mission](https://nhm.maharashtra.gov.in/en/scheme/maharashtra-emergency-medical-services-mems/) describes 108 service coverage. No real number was called in testing. A browser dial link requires a compatible application and an explicit user action.
+
+For current official warnings check [NDMA SACHET](https://sachet.ndma.gov.in/) and local authorities. A quiet feed cannot establish safety. Neither a city-centre forecast nor a disaster marker establishes conditions at an individual address. Never interpret distance as a route, accessibility check, shelter availability or dispatch ETA.
+
+## What the feeds mean
+
+Source pages and public endpoints were checked on 19 December 2026 UTC. Only fixed city centres and unpersonalized public feed requests are sent to the providers. No personal GPS point, SOS description, contact, attachment or search query is used to fetch public feeds. Web requests still reveal the origin server's network address to each provider. The map browser requests tiles directly when enabled.
+
+|Provider and attribution|Selection and timing|Interpretation|
+|---|---|---|
+|[Open-Meteo](https://open-meteo.com/en/docs), [terms](https://open-meteo.com/en/terms), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)|Refresh every 10 minutes on demand. Current modeled weather, next 24 hourly records and 7 daily forecasts in IST. Units are °C, km/h, mm of precipitation and percent.|Condition labels are local translations of WMO codes. An informational forecast item appears for codes 65, 82, 95, 96 or 99 within the next 12 forecast slots. It makes no prediction of flooding. The free service is for qualifying non-commercial use. Review terms before deployment.|
+|[USGS Earthquake Hazards Program](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php)|Magnitude 4.5+ worldwide, past day. Refresh every 3 minutes. GeoJSON timestamps are converted from milliseconds to UTC.|Magnitudes, depth and review status come from USGS. Solutions can change. This filter omits smaller events.|
+|[Global Disaster Awareness and Coordination System, GDACS](https://www.gdacs.org/feed_reference.aspx), [terms of use](https://www.gdacs.org/documents/2025/GDACS_Terms_of_use_Mar_25.pdf)|[RSS](https://www.gdacs.org/xml/rss.xml) every 10 minutes. Latest current record per type and event ID for floods, tropical cyclones, wildfires and landslides, filtered by modification date.|The catalog can update a historical event after it ends. The detail includes the reporting interval and publisher level. Colours refer to GDACS assessments. An event's point can represent a larger area or trajectory. Country text and mapped points can disagree. Check the source before acting.|
+|[NDMA SACHET](https://sachet.ndma.gov.in/CapFeed)|[Maharashtra RSS index](https://sachet.ndma.gov.in/cap_public_website/rss/rss_maharashtra.xml) every 5 minutes. Inspect up to 10 recent CAP messages within 8 days, honour Actual and Public scope, effective and expiration times and referenced updates or cancellations.|Area descriptions may refer to a different district in Maharashtra. A regional bulletin is never an address-specific warning. City coordinates in this response are display references only. Selected language is used when published. The bounded feed can miss earlier alerts, updates and cancellations.|
+|[NASA Earth Observatory Natural Event Tracker](https://eonet.gsfc.nasa.gov/docs/v3)|Open landslide point records in the last 7 days, up to 50. Refresh every 30 minutes.|An empty result is possible even during a local incident. Check originating publishers for data rights and local context.|
+
+Refresh intervals are server cache lifetimes. New information arrives when the open client requests it. There is no guarantee of delivery when a browser is closed or suspended. A source's **fetched** time records successful HTTPS retrieval. Its **observed** time records weather time, feed generation, latest bulletin or latest record where available. A fresh connection can return no active alerts or an old last issuance. In particular a SACHET fetch with no current bulletin must never be read as an all-clear.
+
+Weather, USGS and GDACS become stale after one hour of upstream timestamp lag or more than five minutes of future skew. All sources become stale if their cache expires and refresh fails. A failed refresh backs off for one minute. Cached observations older than 24 hours are excluded, as are point updates older than seven days. CAP expiry still applies to cached records. Set `RESQ_OFFLINE=1` to prevent backend feed requests and mark retained observations stale. This setting does not disable browser map requests. Explicitly check the operating system clock before interpreting freshness.
+
+Point distance is the great-circle estimate from central Pune or Mumbai. The local display bucket covers 100 km and the regional bucket extends to 1,500 km. Both can span several districts, states or countries. The response prioritizes fresh and closer buckets, keeps up to 24 global records per hazard and caps the list at 150. None of these display bounds describes affected populations. No model infers a safe area or evacuation direction.
+
+## Guidance library
+
+The [Maharashtra SDMA guidance index](https://sdma.maharashtra.gov.in/en/dos-and-donts/) supports the flood, earthquake, landslide and cyclone summaries. [Gadchiroli district's forest fire guidance](https://gadchiroli.gov.in/forest-fire/) supports the wildfire summary. The app uses short locally written paraphrases and translations in English, Hindi and Marathi. These are unofficial and require independent language and safety review before operational use.
+
+The local version is `2026.12.1`. The source review date is 2026-12-19 UTC. The project review deadline, 2027-06-19 UTC, is a local expiry choice. Replace cards only after checking publisher, jurisdiction, content, translation and conflicts. Increment the version, update review dates in `services/intelligence/guidance.py`, and rerun T08 when a card changes. Topic ambiguity, unsupported queries, overlapping versions and expired cards trigger an abstention. Search retrieves general safety cards. It cannot answer every phrasing or question about a hazard. Contact numbers and hospital entries have separate provenance and should be independently rechecked during every library review.
+
+## Facility directory and mapping
+
+The [Pune district directory](https://pune.gov.in/en/public-utility-category/hospitals/) and [Mumbai City Collectorate directory](https://mumbaicity.gov.in/en/public-utility-category/hospitals/) support the hospital names and abbreviated addresses. Bed counts, opening hours, treatment capabilities, emergency access and travel times are unknown. Drill shelters belong to a separate dataset. Do not assume a listed hospital provides shelter. Aundh Government Hospital is deliberately list-only because an unambiguous location was unavailable.
+
+Approximate reference points were cross-checked against [Jehangir Hospital](https://mapcarta.com/W331500153), [Kamla Nehru Hospital](https://www.latlong.net/poi/kamla-nehru-hospital-366708), [KEM Hospital](https://en.wikipedia.org/wiki/Seth_G.S._Medical_College_and_King_Edward_Memorial_Hospital), [J J Hospital](https://mumbai-communities.svs.io/facilities/613) and [St George Hospital](https://mapcarta.com/W50884815). Pins indicate approximate campuses. They are unsuitable for routing to an entrance.
+
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL for OSM data. Follow the [standard tile usage policy](https://operations.osmfoundation.org/policies/tiles/). Keep attribution visible, respect cache headers and avoid bulk and offline tile downloads. Use a licensed provider or self-host tiles before increasing load.
+
+## Deployment review
+
+Public accessibility of a feed does not by itself grant a redistribution license. This build reads public feeds on demand and stores only bounded local observations. Respect source attribution, any additional publisher conditions and API quotas. No third-party endorsement is claimed. Review redistribution rights, network privacy, official coordination, access controls, content governance, alert delivery reliability and monitored staffing before exposing any part of this exercise beyond the trusted machine.
