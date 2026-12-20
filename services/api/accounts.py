@@ -70,6 +70,10 @@ def authenticate(db, request, write=False):
     )
     dev = db.scalar(query)
     require(dev, "Sign in again", 401)
+    if dev.provider == "firebase":
+        from .federation import active
+
+        require(active(db, dev), "Session revoked", 401)
     user = db.get(User, dev.uid, with_for_update=write)
     require(
         user and user.approved and not user.deleted and not user.demo,

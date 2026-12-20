@@ -8,6 +8,8 @@ Use fictional names and distinct example.org addresses. Select Pune or Mumbai be
 4. The authorized host custodian performs the one-time administrator bootstrap for a district using the verified numeric account ID shown on the account page. In PowerShell run `.venv\Scripts\python.exe -m services.api.accounts ACCOUNT_NUMBER` in the project root. On POSIX use .venv/bin/python. A second bootstrap for the same district is denied. The operation revokes active sessions.
 5. Other enrolled accounts may request responder, operator, NGO or researcher access. A signed-in administrator reviews district applications within ten minutes of login, confirms membership independently and selects a partner organization if applicable. Approval revokes existing sessions. Sign in again using a fresh authenticator code. The isolated browser suite uses fixtures instead of exposing these powers to visitors.
 
+For optional cloud sign-in, see [Firebase access and revocation](../firebase/README.md). Cloud sessions never confer a staff role. Local drills remain available without a Firebase account.
+
 ## Data controls
 
 Passwords use Argon2id. Browser sessions last up to twelve hours for residents and an hour for staff. Server revocation takes effect on the next protected request. Mobile offline drafts remain local until a valid session can retry them. Browser and mobile cleanup is specific to that device. Neither browser storage nor the local development mailbox protects against a compromised operating system.

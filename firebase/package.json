@@ -5,5 +5,8 @@
     "firebase-tools": "16.0.1"
   },
   "private": true,
-  "scripts":{"test":"firebase emulators:exec --project demo-resq --only auth,firestore \"node rules.test.mjs\""}
+  "scripts": {
+    "test": "firebase emulators:exec --project demo-resq --only auth,firestore \"node rules.test.mjs\"",
+    "test:exchange": "firebase emulators:exec --project demo-resq --only auth,firestore \"node rules.test.mjs && python exchange.py\""
+  }
 }

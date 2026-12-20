@@ -8,14 +8,15 @@ from typing import Literal
 import jwt
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field, SecretStr
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from .accounts import current, issue
 from .common import DB, Actor, Form, Language, Region, digest, require
-from .database import iso
+from .database import iso, now, settings
 from .delivery import installation
+from .identity import CloudSession
 from .schema_v1 import User
-from .schema_v2 import Account
+from .schema_v2 import Account, Device
 from .schema_v3 import Installation
 
 router = APIRouter()
@@ -25,9 +26,56 @@ router = APIRouter()
 def firebase():
     import firebase_admin
 
-    project = os.environ["RESQ_FIREBASE_PROJECT"]
-    require(not os.getenv("FIREBASE_AUTH_EMULATOR_HOST") or project.startswith("demo-"))
-    return firebase_admin.initialize_app(options={"projectId": project}, name="resq")
+    project = settings.firebase_project
+    require(project, "Identity provider unavailable", 503)
+    credential = None
+    if os.getenv("FIREBASE_AUTH_EMULATOR_HOST"):
+        from google.auth.credentials import AnonymousCredentials
+
+        require(project.startswith("demo-") and os.getenv("FIRESTORE_EMULATOR_HOST"))
+        credential = AnonymousCredentials()
+    return firebase_admin.initialize_app(
+        credential, options={"projectId": project, "httpTimeout": 6}, name="resq"
+    )
+
+
+def active(db, device):
+    """Recheck both provider and Firestore access before honoring a cloud session."""
+    if device.provider != "firebase":
+        return True
+    binding = db.get(CloudSession, device.id)
+    if not binding:
+        return False
+    from firebase_admin import auth, firestore
+
+    try:
+        app = firebase()
+        project, uid = binding.subject.split("|", 1)
+        if project != settings.firebase_project:
+            return False
+        user = auth.get_user(uid, app=app)
+        if (
+            user.disabled
+            or not user.email_verified
+            or (user.tokens_valid_after_timestamp or 0) > binding.authenticated * 1000
+        ):
+            return False
+        rule = (
+            firestore.client(app=app)
+            .collection("access")
+            .document(uid)
+            .get(timeout=5, retry=None)
+            .to_dict()
+        )
+        return bool(
+            rule
+            and rule.get("enabled") is True
+            and binding.authenticated > rule["revokedBefore"]
+        )
+    except auth.UserNotFoundError:
+        return False
+    except Exception:  # noqa: BLE001 - fail closed without exposing provider responses
+        raise HTTPException(503, "Identity provider unavailable") from None
 
 
 @lru_cache
@@ -50,7 +98,7 @@ def claims(body, request):
         from firebase_admin import app_check, auth
 
         app = firebase()
-        if os.getenv("RESQ_APP_CHECK") == "required":
+        if settings.app_check:
             app_check.verify_token(
                 request.headers.get("X-Firebase-AppCheck", ""), app=app
             )
@@ -119,6 +167,22 @@ def exchange(body: Exchange, request: Request, response: Response, db: DB):
     )
     device = db.info["issued"]
     device.expires = min(device.expires, iso(datetime.fromtimestamp(data["exp"], UTC)))
+    if body.provider == "firebase":
+        db.flush()
+        db.execute(
+            delete(CloudSession).where(
+                CloudSession.device.in_(
+                    select(Device.id).where(Device.revoked | (Device.expires <= now()))
+                )
+            )
+        )
+        db.add(
+            CloudSession(
+                device=device.id,
+                subject=settings.firebase_project + "|" + data["sub"],
+                authenticated=data["auth_time"],
+            )
+        )
     result["expires"] = device.expires
     return result
 

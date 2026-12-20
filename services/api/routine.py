@@ -241,8 +241,11 @@ def dispatch(db, at, sender=None):
             if sender:
                 sender(i, d.kind, d.identity)
             else:
-                from .federation import firebase
+                from .federation import active, firebase
 
+                if not active(db, device):
+                    d.state = "suppressed"
+                    continue
                 routine_send(i, d.kind, d.identity, firebase())
             d.state = "provider accepted"
         except Exception as exc:  # noqa: BLE001 - do not retain private provider errors

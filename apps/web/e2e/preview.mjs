@@ -32,7 +32,7 @@ try {
   for (const path of ["health", "ready"])
     assert.equal((await call(a, path)).status, "ok");
   const info = await call(a, "deployment");
-  assert.ok(info.demo && info.worker && info.migration === "006");
+  assert.ok(info.demo && info.worker && info.migration === "007");
   if (process.env.RESQ_CHECK_SHA)
     assert.equal(info.revision, process.env.RESQ_CHECK_SHA);
   assert.equal((await call(a, "workspace")).role, "citizen");
