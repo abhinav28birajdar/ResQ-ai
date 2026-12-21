@@ -39,11 +39,19 @@ GET /admin → {audit:[{id,created_at,role,action,target,changes}],jobs:[{id,kin
 
 Admin responses include regional notification counts by workspace role and read state, without message contents. Audit entries include the actor's numeric workspace ID. Moderation reasons are encrypted before storage and decoded for this view.
 
+## Private check-ins and district board
+
+The following routes exist only on the self-hosted API. All writes require an Idempotency-Key header. GET /neighbors returns private pairs for the signed-in resident and up to 100 visible district listings. Staff can review pending and published listings only for their district. No participant identifiers appear on the board.
+
+- POST /neighbors/pair/invite and POST /neighbors/pair/join take a private single-use code of 32 lowercase hexadecimal characters and explicit consent. Generate it with a secure random source. Keep it out of links, logs and public posts. Invitations expire in one hour. Joined pairs expire 24 hours after joining.
+- POST /neighbors/status/{id} accepts a status of ok, contact or close. Closing removes the pair for both participants.
+- POST /neighbors/list takes a kind of need or offer and a category of water, bedding, transport or food. POST /neighbors/list/{id} accepts the staff actions publish and decline or the submitter action withdraw. Listings expire in 24 hours.
+
 ## Regional notifications and district messages
 
 - POST /areas stores the selected tag and region. Supply both coordinates or neither. A current location requires recent capture time and expires after 15 minutes. GET /areas lists the user's active choices and DELETE /areas/{tag} removes a choice.
 - GET /regional returns available in-app deliveries. POST /regional/{item}/{state} records received, opened or acknowledged. The delivery phase and revision distinguish reminders from corrections and cancellations.
-- POST /routine updates the daily and weekly switches, local hour and quiet window. GET /routine reads them. POST /routine/register requires consent, language and a device token. DELETE /routine/register unlinks the device. GET /routine/history lists delivery attempts. POST /routine/{identity}/observe confirms a provider-accepted item for the same installation. Never put a provider token in a URL.
+- POST /routine updates the daily and weekly switches, local hour and quiet window. GET /routine reads them. POST /routine/register requires consent, language and a device token. DELETE /routine/register unlinks the device. GET /routine/history lists routine delivery attempts for the installation of the active session only. POST /routine/{identity}/observe confirms a current, provider-accepted routine item for that installation. A repeated observation preserves the original time. Withdrawal suppresses queued attempts and ends the receipt window. An installation cannot resume those attempts by opting back in. Never put a provider token in a URL.
 - GET /threads shows conversations visible to the session. POST /threads requires category, region, language, text and confirmed=true. Use an unmapped region if the recipient is uncertain. POST /threads/{item}/posts also requires explicit confirmation and POST /threads/{item}/read marks the thread read. A private draft never creates a thread.
 
 ## Water

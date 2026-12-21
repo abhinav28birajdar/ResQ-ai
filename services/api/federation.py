@@ -18,6 +18,7 @@ from .common import DB, Actor, Form, Language, Region, digest, require
 from .database import iso, now, settings
 from .delivery import installation
 from .identity import CloudSession
+from .routine import withdraw
 from .schema_v1 import User
 from .schema_v2 import Account, Device
 from .schema_v3 import Installation
@@ -336,8 +337,7 @@ def register(body: Registration, db: DB, actor: Actor):
         select(Installation).where(Installation.token.is_not(None)).with_for_update()
     ):
         if old.token == token and old.device != device.id:
-            old.token = None
-            old.routine = False
+            withdraw(db, old)
     inst = installation(db, actor)
     inst.token = token
     inst.routine = True
@@ -352,7 +352,5 @@ def register(body: Registration, db: DB, actor: Actor):
 
 @router.delete("/routine/register")
 def unlink(db: DB, actor: Actor):
-    inst = installation(db, actor)
-    inst.token = None
-    inst.routine = False
+    withdraw(db, installation(db, actor))
     return {"removed": True}

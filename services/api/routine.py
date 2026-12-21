@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter
 from pydantic import Field
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, and_, or_, select
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, and_, or_, select, update
 from sqlalchemy.orm import DeclarativeBase
 from starlette.concurrency import run_in_threadpool
 
@@ -95,6 +95,23 @@ def queue(db, i, kind, period, at, ttl=3600):
             expiry=plus(at, ttl),
             reasons=["opt-in"],
         )
+    )
+
+
+def withdraw(db, inst):
+    """End outstanding consent without erasing earlier provider results."""
+    inst.token = None
+    inst.routine = False
+    at = now()
+    affected = update(Delivery).where(
+        Delivery.installation == inst.id,
+        Delivery.channel == "routine",
+    )
+    db.execute(affected.where(Delivery.state == "queued").values(state="suppressed"))
+    db.execute(
+        affected.where(
+            Delivery.state == "provider accepted", Delivery.expiry > at
+        ).values(expiry=at)
     )
 
 
@@ -206,6 +223,7 @@ def dispatch(db, at, sender=None):
         pref = db.get(Schedule, d.uid)
         if (
             d.kind not in ROUTINE
+            or d.bulletin is not None
             or not i
             or not i.active
             or not i.token
@@ -252,9 +270,8 @@ def dispatch(db, at, sender=None):
             d.state = "provider accepted"
         except Exception as exc:  # noqa: BLE001 - do not retain private provider errors
             if type(exc).__name__ == "UnregisteredError":
-                i.token = None
-                i.routine = False
                 d.state = "invalid token"
+                withdraw(db, i)
             elif d.attempts >= 4:
                 d.state = "failed"
             else:
@@ -313,32 +330,48 @@ def snapshot(db, actor, device, at):
     return {"items": items}
 
 
+def local_deliveries(db, actor):
+    session = db.info.get("session")
+    return (
+        select(Delivery)
+        .join(Installation, Delivery.installation == Installation.id)
+        .where(
+            Delivery.uid == actor.id,
+            Delivery.channel == "routine",
+            Delivery.kind.in_(ROUTINE),
+            Delivery.bulletin.is_(None),
+            Installation.uid == actor.id,
+            Installation.device == session.id if session else False,
+            Installation.active,
+        )
+    )
+
+
 @router.get("/routine/history")
 def history(db: DB, actor: Actor):
     return [
         fields(d, "identity kind state attempted received opened acknowledged")
         for d in db.scalars(
-            select(Delivery)
-            .where(Delivery.uid == actor.id, Delivery.channel == "routine")
-            .order_by(Delivery.id.desc())
-            .limit(40)
+            local_deliveries(db, actor).order_by(Delivery.id.desc()).limit(40)
         )
     ]
 
 
 @router.post("/routine/{identity}/observe")
 def seen(identity: str, db: DB, actor: Actor):
+    at = now()
     d = db.scalar(
-        select(Delivery).where(
-            Delivery.uid == actor.id,
+        local_deliveries(db, actor)
+        .where(
             Delivery.identity == identity,
-            Delivery.channel == "routine",
+            Delivery.state == "provider accepted",
+            Delivery.expiry > at,
+            Delivery.due <= at,
+            Installation.routine,
+            Installation.token.is_not(None),
         )
+        .with_for_update()
     )
-    require(
-        d
-        and d.installation == installation(db, actor).id
-        and d.state == "provider accepted"
-    )
-    d.received = d.received or now()
+    require(d)
+    d.received = d.received or at
     return {"kind": d.kind}
