@@ -14,7 +14,7 @@ from starlette.concurrency import run_in_threadpool
 
 from services.intelligence import feeds
 from services.regions import REGIONS
-from services.worker.transport import ROUTINE, payload, routine_send
+from services.worker.transport import ROUTINE, payload, routine_blockers, routine_send
 
 from .common import DB, Actor, Form, digest, fields, notify, require
 from .database import now, settings, transaction
@@ -249,9 +249,9 @@ def dispatch(db, at, sender=None):
             d.due = plus(at, 300)
             continue
         if not sender and (
-            os.getenv("RESQ_ROUTINE_TEST_HANDLE") != i.handle
-            or not os.getenv("RESQ_FIREBASE_PROJECT")
+            routine_blockers(os.environ, i.handle)
             or settings.hosted
+            or settings.offline
         ):
             d.state = "unavailable"
             continue

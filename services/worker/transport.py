@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import random
+import re
 import time
 from datetime import timedelta
 
@@ -38,14 +39,36 @@ def payload(kind, identity):
     }
 
 
+def routine_blockers(env, handle):
+    """Static dispatch gates shared by diagnostics, worker and SDK boundary."""
+    blocked = []
+    project = env.get("RESQ_FIREBASE_PROJECT", "")
+    if not project:
+        blocked.append("project_missing")
+    if project.startswith("demo-") or any(
+        env.get(k) for k in ("FIREBASE_AUTH_EMULATOR_HOST", "FIRESTORE_EMULATOR_HOST")
+    ):
+        blocked.append("emulator")
+    if env.get("RESQ_OFFLINE", "0") != "0":
+        blocked.append("offline")
+    if env.get("RESQ_HOSTED", "0") != "0":
+        blocked.append("public_demo")
+    if env.get("RESQ_ENV", "development") == "test":
+        blocked.append("test_environment")
+    if not handle or env.get("RESQ_ROUTINE_TEST_HANDLE") != handle:
+        blocked.append("installation_not_selected")
+    elif not re.fullmatch("[a-f0-9]{64}", handle):
+        blocked.append("invalid_selection")
+    return blocked
+
+
 def routine_send(installation, kind, identity, app):
     data = payload(kind, identity)
     if not installation.active or not installation.routine or not installation.token:
         raise ValueError("No opt-in")
-    if (
-        os.getenv("RESQ_ROUTINE_TEST_HANDLE") != installation.handle
-        or os.getenv("RESQ_HOSTED", "0") != "0"
-    ):
+    if routine_blockers(os.environ, installation.handle) or getattr(
+        app, "project_id", None
+    ) != os.getenv("RESQ_FIREBASE_PROJECT"):
         raise PermissionError("No authorized installation")
     from firebase_admin import messaging
 

@@ -1,5 +1,13 @@
 # Firebase integration
 
+## Check local eligibility without delivery
+
+From the repository root, use the Python environment for the API and run `python scripts/routine_check.py` with the same environment as the local worker. This read-only diagnostic supports the SQLite development profile. It never loads the provider credential, reads the token value, or sends a message. It prints only the local outcome and reason codes. Exit 2 means a local prerequisite is missing. Exit 0 confirms local eligibility only. It cannot confirm cloud privileges, operating system permission, or receipt.
+
+The dedicated private test environment needs `RESQ_FIREBASE_PROJECT` and a single approved `RESQ_ROUTINE_TEST_HANDLE` from the installation returned by the consented registration request. Keep both the session and the registration token private. Never authorize a device just because it appears in the database. Keep the handle unset until a routine delivery test has explicit permission. Offline, test, emulator and public demo profiles block live delivery. The sender also rejects a different Firebase project at the SDK boundary.
+
+After authorized setup, verify a receipt on the selected device and a negative result on a second device. Then unlink the first device and verify that no further attempts reach it. Review `GET /routine/history` from each session separately. The pinned client APIs still use registration tokens. Follow the [Firebase migration guide](https://firebase.google.com/docs/cloud-messaging/migrate/tokens-to-fids) for a coordinated client and server migration.
+
 Run npm ci and npm test in this folder with Java 25 on PATH. The tests use the isolated demo-resq Auth and Firestore emulators. They sign in with a disposable account and exercise Firestore using rules test identities, including revoked sessions. They do not send push notifications.
 
 For the API exchange exercise, complete the local project setup, activate the project Python environment, then run `npm run test:exchange --prefix firebase` from the root with Java 25 on PATH. On Windows the default command for activation in PowerShell is `.\.venv\Scripts\Activate.ps1`. You can also prepend the environment's Scripts directory to PATH. The test requires the exact demo-resq project and the paired loopback emulators. It uses a disposable SQL database, a synthetic user and anonymous emulator credentials. It verifies unverified-email denial, resident-only exchange, protected API access, suspension, revocation at the authentication timestamp and account disablement. No remote account, APNs or FCM is involved.

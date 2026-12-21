@@ -45,6 +45,10 @@ Firebase Spark has registered web, Android and iOS clients, email/password sign-
 
 ### Release checks
 
+The [7d0543e privacy release](https://github.com/abhinav28birajdar/ResQ-ai/commit/7d0543e538165a18b212eec34eedd97971c54292) passed [CI](https://github.com/abhinav28birajdar/ResQ-ai/actions/runs/50858052423), a clean published checkout, the Firebase emulator exchange and the separate PostGIS exercise. See `artifacts/VERIFICATION-029.md` and `artifacts/release-029.json` for 41 evidence hashes and revision limits. Render was still on 7a9a3bc.
+
+The subsequent local T23 check uses `python scripts/routine_check.py` in the API environment. It reported `project_missing` and `installation_not_selected` in `artifacts/preflight-030.json`. The registered cloud project exists separately. No provider call was made. The targeted suite passed 39 checks in `artifacts/gates-031.txt` covering session consent, SDK recipient selection, blocked environments, settings and public isolation. The SDK token deprecation warning remains. See [private test setup](../firebase/README.md).
+
 On 21 December 2026 the [published checkpoint](https://github.com/abhinav28birajdar/ResQ-ai/commit/cb7236c741052bebdaf04b7fe8b2a3598b55d856) passed [backend, web and Render image checks](https://github.com/abhinav28birajdar/ResQ-ai/actions/runs/50826785836). The clean checkout passed repeated setup, seeding, restart and shutdown. The local evidence index is in `artifacts/VERIFICATION.md` with 38 hashes in `artifacts/release-025.json`. These capture previously observed results. The public demo still lacked weather at the last check. Keep live delivery off. The evidence index describes that checkpoint only. The hosted revision does not include later changes.
 
 The T23 follow-up reproduced seven receipt isolation and revocation failures. The initial correction passed 22 related checks in `artifacts/receipts-027.txt`. Delivery history now belongs to one signed-in installation. Expiry, unlinking, token transfer and invalid categories close the receipt path. This finding concerns the private app. Real Firebase delivery is disabled in the public demo.

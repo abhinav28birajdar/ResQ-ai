@@ -1,6 +1,7 @@
 """Exercise real sessions and delivery rows without any external transport."""
 
 from secrets import token_hex
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select
@@ -120,9 +121,16 @@ def test_T23_only_authorized_session_reaches_sdk_boundary(api, devices, monkeypa
 
     first, second = devices
     sent = []
-    monkeypatch.setenv("RESQ_FIREBASE_PROJECT", "demo-resq")
+    monkeypatch.setenv("RESQ_FIREBASE_PROJECT", "resq-test-fixture")
+    monkeypatch.setenv("RESQ_ENV", "development")
+    monkeypatch.setenv("RESQ_OFFLINE", "0")
+    monkeypatch.setattr(
+        routine, "settings", SimpleNamespace(hosted=False, offline=False)
+    )
     monkeypatch.setenv("RESQ_ROUTINE_TEST_HANDLE", first[1])
-    monkeypatch.setattr(federation, "firebase", lambda: None)
+    monkeypatch.setattr(
+        federation, "firebase", lambda: SimpleNamespace(project_id="resq-test-fixture")
+    )
     monkeypatch.setattr(messaging, "send", lambda message, app: sent.append(message))
     intended = prepare(first[1], accepted=False)
     other = prepare(second[1], accepted=False)
@@ -155,3 +163,60 @@ def test_T23_invalid_token_ends_pending_attempts(devices):
         ]
         inst = db.scalar(select(Installation).where(Installation.handle == first[1]))
         assert not inst.routine and inst.token is None
+
+
+def test_local_preflight_read_only(api, devices, tmp_path):
+    from scripts.routine_check import inspect_local
+
+    first, _ = devices
+    env = {
+        "RESQ_DATA": str(tmp_path),
+        "RESQ_FIREBASE_PROJECT": "resq-test-fixture",
+        "RESQ_ROUTINE_TEST_HANDLE": first[1],
+    }
+    assert inspect_local(env, database.now()) == []
+    assert inspect_local(env, database.now(days=10)) == ["no_active_opt_in"]
+    signin(api, first)
+    api("/routine/register", method="DELETE")
+    assert inspect_local(env, database.now()) == ["no_active_opt_in"]
+    assert inspect_local(
+        {**env, "RESQ_DATA": str(tmp_path / "absent")}, database.now()
+    ) == ["database_missing"]
+    assert not (tmp_path / "absent").exists()
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("RESQ_HOSTED", "1"),
+        ("RESQ_ENV", "test"),
+        ("RESQ_OFFLINE", "1"),
+        ("RESQ_FIREBASE_PROJECT", "demo-resq"),
+        ("RESQ_FIREBASE_PROJECT", ""),
+        ("FIREBASE_AUTH_EMULATOR_HOST", "localhost:9099"),
+        ("FIRESTORE_EMULATOR_HOST", "localhost:8087"),
+        ("RESQ_ROUTINE_TEST_HANDLE", "different"),
+        ("RESQ_FIREBASE_PROJECT", "different-project"),
+    ],
+)
+def test_sdk_rejects_invalid_target(key, value, monkeypatch):
+    from firebase_admin import messaging
+
+    from services.worker.transport import routine_send
+
+    inst = SimpleNamespace(
+        handle=token_hex(32), active=True, routine=True, token=token_hex()
+    )
+    monkeypatch.setattr(messaging, "send", lambda *a, **kw: pytest.fail("SDK invoked"))
+    monkeypatch.setenv("RESQ_ROUTINE_TEST_HANDLE", inst.handle)
+    monkeypatch.setenv("RESQ_ENV", "development")
+    monkeypatch.setenv("RESQ_FIREBASE_PROJECT", "resq-test-fixture")
+    monkeypatch.setenv("RESQ_OFFLINE", "0")
+    monkeypatch.setenv(key, value)
+    with pytest.raises(PermissionError):
+        routine_send(
+            inst,
+            "tank_check",
+            token_hex(32),
+            SimpleNamespace(project_id="resq-test-fixture"),
+        )
