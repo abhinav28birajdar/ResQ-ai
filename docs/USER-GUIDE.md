@@ -4,7 +4,7 @@
 
 Open the printed web address on this computer. A local team would need to keep the Command centre open to review reports. No emergency service receives them. In an emergency in India use [112](https://112.gov.in/) from a phone. Check [NDMA SACHET](https://sachet.ndma.gov.in/) for warnings. [Sign in](ACCOUNTS.md) to open your assigned workspace. Use invented drill data only.
 
-Choose Pune or Mumbai above the headline. This selects the local exercise region and forecast location. There is no background GPS tracking. Use the globe menu for English, हिन्दी or मराठी. On narrow screens the menu button opens navigation. Dark mode and privacy controls are under More. Use Tab to move between controls, Enter to open them and Escape to close menus and dialogs.
+Choose Pune, Mumbai or Nagpur above the headline. This selects the local exercise region and forecast location. There is no background GPS tracking. Use the globe menu for English, हिन्दी or मराठी. On narrow screens the menu button opens navigation. Dark mode and privacy controls are under More. Use Tab to move between controls, Enter to open them and Escape to close menus and dialogs.
 
 ## Weather and public updates
 

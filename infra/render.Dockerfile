@@ -1,5 +1,5 @@
 FROM node:26-bookworm-slim AS build
-ENV NEXT_TELEMETRY_DISABLED=1 RESQ_HOSTED=1
+ENV NEXT_TELEMETRY_DISABLED=1 RESQ_HOSTED=1 NEXT_PUBLIC_RESQ_DEMO=1
 WORKDIR /opt/resq/apps/web
 COPY apps/web/package*.json ./
 RUN npm ci --no-audit --no-fund

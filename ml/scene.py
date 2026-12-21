@@ -23,6 +23,12 @@ class Scene:
     info: dict
 
 
+def output_bounds(crs, geo, height, width):
+    """Return the actual output grid footprint after trimming odd source dimensions."""
+    local = rio.transform.array_bounds(height, width, geo)
+    return list(transform_bounds(crs, "EPSG:4326", *local))
+
+
 def bounds(row):
     return transform_bounds(row["crs"], "EPSG:4326", *json.loads(row["bounds"]))
 
@@ -164,6 +170,7 @@ def scene(row, step):
         "width": w,
         "height": h,
         "bounds": list(bounds(row)),
+        "output_bounds": output_bounds(row["crs"], geo, h, w),
         "grid_m": step * 10,
         "valid": int((y < 2).sum()),
         "water": int((y == 1).sum()),

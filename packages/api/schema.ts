@@ -119,6 +119,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/cloud": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Cloud */
+        get: operations["read_cloud_api_v1_auth_cloud_get"];
+        put?: never;
+        post?: never;
+        /** Clear Cloud */
+        delete: operations["clear_cloud_api_v1_auth_cloud_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/cloud/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Preferences */
+        post: operations["save_preferences_api_v1_auth_cloud_preferences_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/cloud/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Inbox */
+        post: operations["sync_inbox_api_v1_auth_cloud_inbox_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/routine/register": {
         parameters: {
             query?: never;
@@ -1117,7 +1169,7 @@ export interface components {
              * Region
              * @enum {string}
              */
-            region: "Pune" | "Mumbai";
+            region: "Pune" | "Mumbai" | "Nagpur";
         };
         /** Finalize */
         Finalize: {
@@ -1224,17 +1276,6 @@ export interface components {
              */
             native: boolean;
         };
-        /** Preferences */
-        Preferences: {
-            /** Language */
-            language?: ("en" | "hi" | "mr") | null;
-            /** Consent */
-            consent?: boolean | null;
-            /** Notifications */
-            notifications?: boolean | null;
-            /** Bookmarks */
-            bookmarks?: number[] | null;
-        };
         /** Problem */
         Problem: {
             /** Text */
@@ -1250,7 +1291,7 @@ export interface components {
              */
             confirmed: true;
             /** Region */
-            region: ("Pune" | "Mumbai") | "unmapped";
+            region: ("Pune" | "Mumbai" | "Nagpur") | "unmapped";
             /**
              * Category
              * @enum {string}
@@ -1305,7 +1346,7 @@ export interface components {
              * Region
              * @enum {string}
              */
-            region: "Pune" | "Mumbai";
+            region: "Pune" | "Mumbai" | "Nagpur";
             /**
              * Password
              * Format: password
@@ -1395,6 +1436,12 @@ export interface components {
             /** Note */
             note: string;
         };
+        /** SavePreferences */
+        SavePreferences: {
+            /** Consent */
+            consent: boolean;
+            preferences: components["schemas"]["services__api__federation__Preferences"];
+        };
         /** StockChange */
         StockChange: {
             /** Item */
@@ -1409,6 +1456,11 @@ export interface components {
             capacity?: number | null;
             /** Compatible With */
             compatible_with?: string[] | null;
+        };
+        /** SyncRequest */
+        SyncRequest: {
+            /** Consent */
+            consent: boolean;
         };
         /** Timing */
         Timing: {
@@ -1474,6 +1526,17 @@ export interface components {
             /** Verified */
             verified: boolean;
         };
+        /** Preferences */
+        services__api__community__Preferences: {
+            /** Language */
+            language?: ("en" | "hi" | "mr") | null;
+            /** Consent */
+            consent?: boolean | null;
+            /** Notifications */
+            notifications?: boolean | null;
+            /** Bookmarks */
+            bookmarks?: number[] | null;
+        };
         /** Place */
         services__api__delivery__Place: {
             /**
@@ -1485,7 +1548,7 @@ export interface components {
              * Region
              * @enum {string}
              */
-            region: "Pune" | "Mumbai";
+            region: "Pune" | "Mumbai" | "Nagpur";
             /** Lat */
             lat?: number | null;
             /** Lng */
@@ -1502,6 +1565,18 @@ export interface components {
              * @constant
              */
             consent: true;
+        };
+        /** Preferences */
+        services__api__federation__Preferences: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "hi" | "mr";
+            /** Contrast */
+            contrast: boolean;
+            /** Largetext */
+            largeText: boolean;
         };
         /** Decision */
         services__api__reports__Decision: {
@@ -1600,7 +1675,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -1632,7 +1707,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -1668,7 +1743,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -1700,7 +1775,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -1763,11 +1838,147 @@ export interface operations {
             };
         };
     };
+    read_cloud_api_v1_auth_cloud_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
+                "x-resq-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_cloud_api_v1_auth_cloud_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
+                "x-resq-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_preferences_api_v1_auth_cloud_preferences_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
+                "x-resq-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePreferences"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_inbox_api_v1_auth_cloud_inbox_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
+                "x-resq-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     register_api_v1_routine_register_post: {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -1803,7 +2014,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -1868,7 +2079,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -1900,7 +2111,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -1936,7 +2147,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -1972,7 +2183,7 @@ export interface operations {
                 before?: number | null;
             };
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2004,7 +2215,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2040,7 +2251,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -2074,7 +2285,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -2112,7 +2323,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2144,7 +2355,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2180,7 +2391,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -2214,7 +2425,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2246,7 +2457,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -2433,7 +2644,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2465,7 +2676,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -2499,7 +2710,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2531,7 +2742,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2563,7 +2774,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2599,7 +2810,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2635,7 +2846,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2667,7 +2878,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -2713,7 +2924,7 @@ export interface operations {
                 offset?: number;
             };
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2745,7 +2956,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2781,7 +2992,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -2815,7 +3026,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -2853,7 +3064,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -2891,7 +3102,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -2925,7 +3136,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2957,7 +3168,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2989,7 +3200,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -2997,7 +3208,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Preferences"];
+                "application/json": components["schemas"]["services__api__community__Preferences"];
             };
         };
         responses: {
@@ -3025,7 +3236,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3064,7 +3275,7 @@ export interface operations {
                 after?: number;
             };
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3096,7 +3307,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3128,7 +3339,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3160,7 +3371,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3192,7 +3403,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3228,7 +3439,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3260,7 +3471,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3296,7 +3507,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -3334,7 +3545,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3366,7 +3577,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -3405,7 +3616,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3437,7 +3648,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3469,7 +3680,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3505,7 +3716,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3541,7 +3752,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -3579,7 +3790,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path?: never;
@@ -3615,7 +3826,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-resq-region"?: "Pune" | "Mumbai";
+                "x-resq-region"?: "Pune" | "Mumbai" | "Nagpur";
                 "x-resq-user"?: string | null;
             };
             path: {
@@ -3684,7 +3895,7 @@ export interface operations {
     directory_api_v1_contacts_get: {
         parameters: {
             query?: {
-                region?: "Pune" | "Mumbai";
+                region?: "Pune" | "Mumbai" | "Nagpur";
                 language?: "en" | "hi" | "mr";
             };
             header?: never;
@@ -3716,7 +3927,7 @@ export interface operations {
     hospitals_api_v1_facilities_get: {
         parameters: {
             query?: {
-                region?: "Pune" | "Mumbai";
+                region?: "Pune" | "Mumbai" | "Nagpur";
             };
             header?: never;
             path?: never;
@@ -3747,7 +3958,7 @@ export interface operations {
     live_api_v1_live_get: {
         parameters: {
             query?: {
-                region?: "Pune" | "Mumbai";
+                region?: "Pune" | "Mumbai" | "Nagpur";
                 language?: "en" | "hi" | "mr";
             };
             header?: never;

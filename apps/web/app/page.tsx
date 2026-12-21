@@ -43,6 +43,7 @@ import {
   type Translate,
 } from "./core";
 import { Alerts, Forecast, Hero, Home, weatherUrl } from "./Overview";
+import { districts } from "./feed-types";
 import type { Contact, Facility, Guidance, LiveFeed } from "./feed-types";
 import { Account, Applications, type Identity } from "./Account";
 import { api } from "./core";
@@ -179,6 +180,12 @@ export default function PageRoot() {
     area(read("region", "Pune"));
     language(read("lang", "en"));
     theme(read("dark", false));
+    const display = read("display", { contrast: false, largeText: false });
+    document.documentElement.classList.toggle(
+      "high-contrast",
+      display.contrast,
+    );
+    document.documentElement.classList.toggle("large-type", display.largeText);
     window.addEventListener("hashchange", route);
     window.addEventListener("online", status);
     window.addEventListener("offline", status);
@@ -203,7 +210,7 @@ export default function PageRoot() {
       region,
       uid: identity?.user?.id,
       test: identity?.test,
-      hosted: identity?.hosted,
+      hosted: process.env.NEXT_PUBLIC_RESQ_DEMO === "1" || identity?.hosted,
       firebase: identity?.firebase,
       user:
         identity?.user?.role ??
@@ -270,12 +277,12 @@ export default function PageRoot() {
         >
           <p>
             {t(
-              "The local exercise covers two cities in Maharashtra.",
-              "स्थानीय अभ्यास में महाराष्ट्र के दो शहर हैं।",
-              "स्थानिक सरावात महाराष्ट्रातील दोन शहरे आहेत.",
+              "The local exercise covers three cities in Maharashtra.",
+              "स्थानीय अभ्यास में महाराष्ट्र के तीन शहर हैं।",
+              "स्थानिक सरावात महाराष्ट्रातील तीन शहरे आहेत.",
             )}
           </p>
-          {(["Pune", "Mumbai"] as const).map((city) => (
+          {districts.map((city) => (
             <button
               key={city}
               className="btn"
@@ -292,10 +299,16 @@ export default function PageRoot() {
         </Modal>
       )}
       {dialog === "sos" && scope.hosted && (
-        <Modal title="Simulate a report" close={() => open("")}>
+        <Modal
+          title={t("Simulate a report", "रिपोर्ट का अभ्यास", "अहवालाचा सराव")}
+          close={() => open("")}
+        >
           <p>
-            This private exercise sends a predefined fictional flood report. No
-            rescue service will be contacted.
+            {t(
+              "This private exercise sends a predefined fictional flood report. No rescue service will be contacted.",
+              "इस अभ्यास में बाढ़ की एक काल्पनिक रिपोर्ट भेजी जाएगी। किसी भी आपात सेवा से संपर्क नहीं होगा।",
+              "या सरावात पुराचा काल्पनिक अहवाल पाठवला जाईल. कोणत्याही आपत्कालीन सेवेशी संपर्क साधला जाणार नाही.",
+            )}
           </p>
           <button
             className="btn primary"
@@ -305,10 +318,18 @@ export default function PageRoot() {
                   go("reports");
                   refresh();
                 })
-                .catch(() => toast("Exercise unavailable"))
+                .catch(() =>
+                  toast(
+                    t(
+                      "Exercise unavailable",
+                      "अभ्यास उपलब्ध नहीं है",
+                      "सराव उपलब्ध नाही",
+                    ),
+                  ),
+                )
             }
           >
-            Submit sample
+            {t("Submit sample", "नमूना भेजें", "नमुना पाठवा")}
           </button>
         </Modal>
       )}
@@ -509,7 +530,7 @@ function Site({
   const more = (
     <>
       {extra
-        .filter((p) => !scope.hosted || !["settings", "messages"].includes(p))
+        .filter((p) => !scope.hosted || p !== "settings")
         .map((p) => item(p))}
       <div className="menu-label">
         {t("Workspaces", "कार्यस्थान", "कार्यक्षेत्र")}
@@ -606,7 +627,9 @@ function Site({
             ) : (
               <button className="btn danger top-button" onClick={sos}>
                 <Radio />
-                {t("Send SOS", "SOS भेजें", "SOS पाठवा")}
+                {scope.hosted
+                  ? t("Try SOS drill", "SOS अभ्यास", "SOS सराव")
+                  : t("Send SOS", "SOS भेजें", "SOS पाठवा")}
               </button>
             )}
             <Pop
@@ -636,8 +659,11 @@ function Site({
         )}
         {scope.hosted && (
           <div className="sync-note">
-            Temporary public demo · Synthetic records only · May sleep or reset
-            · External emergency delivery unavailable
+            {t(
+              "Temporary public demo · Synthetic records only · May sleep or reset · External emergency delivery unavailable",
+              "सार्वजनिक अभ्यास · केवल काल्पनिक रिकॉर्ड · सेवा रुक सकती है या डेटा मिट सकता है · आपात सेवाओं को सूचना नहीं भेजी जाती",
+              "सार्वजनिक सराव · केवळ काल्पनिक नोंदी · सेवा थांबू शकते किंवा नोंदी मिटू शकतात · आपत्कालीन सेवांना सूचना पाठवल्या जात नाहीत",
+            )}
           </div>
         )}
         {home && <Hero />}
@@ -670,18 +696,18 @@ function Site({
         {(page === "operator" ||
           page === "admin" ||
           page === "reports" ||
-          page === "guide") &&
-          !scope.hosted && (
-            <button className="btn light" onClick={() => go("messages")}>
-              <MessagesSquare />
-              {names.messages}
-            </button>
-          )}
+          page === "guide") && (
+          <button className="btn light" onClick={() => go("messages")}>
+            <MessagesSquare />
+            {names.messages}
+          </button>
+        )}
         {page === "water" ? (
           <Water />
         ) : page === "messages" ? (
-          <District />
+          <District key={region} />
         ) : page === "account" ||
+          (page === "settings" && scope.hosted) ||
           (!signed && (["reports", "settings"].includes(page) || role)) ? (
           <Account />
         ) : role && !scope.test && page !== scope.user ? (
@@ -703,14 +729,7 @@ function Site({
         ) : page === "weather" ? (
           <Forecast />
         ) : page === "reports" ? (
-          <>
-            {scope.hosted && (
-              <button className="btn primary" onClick={sos}>
-                Simulate a flood report
-              </button>
-            )}
-            <Reports />
-          </>
+          <Reports />
         ) : page === "map" || page === "facilities" ? (
           <Places key={page} facilities={page === "facilities"} />
         ) : page === "guide" ? (
@@ -745,7 +764,11 @@ function Site({
             Weather by Open-Meteo
           </a>
           <button onClick={() => go("contacts")}>{names.contacts}</button>
-          <button onClick={() => go("settings")}>{names.settings}</button>
+          <button onClick={() => go(scope.hosted ? "account" : "settings")}>
+            {scope.hosted
+              ? t("Demo controls", "अभ्यास सेटिंग", "सराव सेटिंग्ज")
+              : names.settings}
+          </button>
         </div>
       </footer>
     </App.Provider>
@@ -786,7 +809,7 @@ function Notifications({ close }: { close: () => void }) {
   return (
     <Modal title={t("Notifications", "सूचनाएँ", "सूचना")} close={close}>
       <div className="between">
-        <NotificationToggle space={space.data} />
+        {!scope.hosted && <NotificationToggle space={space.data} />}
         {data?.some((n) => !n.read) && (
           <button
             className="link"
@@ -803,11 +826,13 @@ function Notifications({ close }: { close: () => void }) {
           key={n.id}
           onClick={() =>
             go(
-              n.alert_id
-                ? "alerts"
-                : scope.user === "citizen"
-                  ? "reports"
-                  : page,
+              /Message #|New reply on #/.test(n.message)
+                ? "messages"
+                : n.alert_id
+                  ? "alerts"
+                  : scope.user === "citizen"
+                    ? "reports"
+                    : page,
             )
           }
         >

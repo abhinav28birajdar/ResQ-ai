@@ -2,11 +2,12 @@
 
 from sqlalchemy import select
 
+from services.regions import REGIONS
+
 from .common import workspace_key
 from .database import LOCAL, transaction
 from .schema_v1 import Audit, Movement, Organization, Stock, User
 
-REGIONS = ("Pune", "Mumbai")
 SEATS = {
     "citizen": "Citizen 1",
     "citizen2": "Citizen 2",

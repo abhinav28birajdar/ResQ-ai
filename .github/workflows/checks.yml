@@ -31,7 +31,7 @@ jobs:
             sleep 1
           done
           jq -e --arg sha "$GITHUB_SHA" \
-            '.demo and .worker and .migration == "007" and .revision == $sha and .external_emergency_delivery == "unavailable"' /tmp/resq-health.json
+            '.demo and .worker and .migration == "008" and .revision == $sha and .external_emergency_delivery == "unavailable"' /tmp/resq-health.json
       - if: failure()
         run: docker logs --tail 60 resq-render
       - if: always()
@@ -92,7 +92,7 @@ jobs:
       - run: npm ci --prefix apps/mobile --no-audit
       - run: npm run typecheck --prefix apps/mobile
       - run: npm test --prefix apps/mobile
-      - run: node --test apps/web/e2e/water.mjs
+      - run: node --test apps/web/e2e/water.mjs apps/web/e2e/publication.mjs
       - run: npm run lint --prefix apps/web
       - run: npm run typecheck --prefix apps/web
       - run: npm run build --prefix apps/web

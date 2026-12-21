@@ -1,4 +1,5 @@
 "use client";
+import { districts } from "./feed-types";
 import { irrigationGuide } from "./irrigation";
 import { RainChat } from "./RainChat";
 import { useState } from "react";
@@ -29,6 +30,136 @@ type Conversation = {
   }[];
 };
 export function District() {
+  const { scope } = useApp();
+  return scope.hosted ? <DemoDistrict /> : <DistrictInbox />;
+}
+
+function DemoDistrict() {
+  const { t, lang, region, go } = useApp();
+  const { busy, problem, act } = useAction();
+  const sample = useData<{ text: string }>("/demo/message?language=" + lang);
+  const history = useData<Conversation[]>("/threads");
+  const sent = history.data?.find(
+    (thread) => thread.posts[0]?.language === lang,
+  );
+  const [topic, choose] = useState<"rain" | "scheme" | "flood">("rain");
+  const [at, check] = useState(0);
+  const scheme = irrigationGuide("PMKSY", at);
+  return (
+    <div className="hub-grid">
+      <section className="panel stack">
+        <h2>{t("Ask for help", "सहायता लें", "मदत घ्या")}</h2>
+        <p>
+          {t(
+            "Choose a question. Calculations stay on this device.",
+            "प्रश्न चुनें। गणना इसी डिवाइस पर होती है।",
+            "प्रश्न निवडा. गणना याच उपकरणावर होते.",
+          )}
+        </p>
+        <div className="row">
+          <button
+            className="btn"
+            aria-pressed={topic === "rain"}
+            onClick={() => choose("rain")}
+          >
+            {t(
+              "How much rain can I store?",
+              "कितना वर्षा जल जमा करूँ?",
+              "किती पाणी साठवता येईल?",
+            )}
+          </button>
+          <button
+            className="btn"
+            aria-pressed={topic === "scheme"}
+            onClick={() => {
+              check(Date.now());
+              choose("scheme");
+            }}
+          >
+            {t("Micro-irrigation", "सूक्ष्म सिंचाई", "सूक्ष्म सिंचन")}
+          </button>
+          <button
+            className="btn"
+            aria-pressed={topic === "flood"}
+            onClick={() => choose("flood")}
+          >
+            {t("Flood safety", "बाढ़ सुरक्षा", "पूर सुरक्षा")}
+          </button>
+        </div>
+        {topic === "rain" ? (
+          <RainChat lang={lang} text="" />
+        ) : topic === "scheme" ? (
+          <>
+            <p>
+              {t(
+                "Check eligibility on the official portal. No benefit is guaranteed.",
+                "पात्रता आधिकारिक पोर्टल पर जाँचें। लाभ की गारंटी नहीं है।",
+                "पात्रता अधिकृत संकेतस्थळावर तपासा. लाभाची हमी नाही.",
+              )}
+            </p>
+            <a
+              href={
+                scheme?.source ?? "https://mahadbt.maharashtra.gov.in/Farmer/"
+              }
+            >
+              {scheme ? scheme.name + " · " + scheme.reviewed : "MahaDBT"} ↗
+            </a>
+          </>
+        ) : (
+          <button className="btn" onClick={() => go("guide")}>
+            {t("Open safety guide", "सुरक्षा गाइड देखें", "सुरक्षा मार्गदर्शक पहा")}
+          </button>
+        )}
+      </section>
+      <section className="panel stack">
+        <h2>
+          {t("District drill", "जिला अभ्यास", "जिल्हा सराव")} · {region}
+        </h2>
+        <p>
+          {t(
+            "This sample stays in your demo. The reply is scripted. No person will receive it.",
+            "यह नमूना केवल इस अभ्यास में रहेगा। उत्तर स्वचालित है। किसी व्यक्ति को संदेश नहीं जाएगा।",
+            "हा नमुना फक्त या सरावात राहील. उत्तर स्वयंचलित आहे. कोणालाही संदेश जाणार नाही.",
+          )}
+        </p>
+        {sample.error || history.error || problem}
+        {sent
+          ? sent.posts.map((p) => (
+              <div key={p.id} className="bubble" lang={p.language}>
+                <small>
+                  {p.mine
+                    ? t("Sample resident", "काल्पनिक निवासी", "काल्पनिक रहिवासी")
+                    : t(
+                        "Simulated operator",
+                        "काल्पनिक अधिकारी",
+                        "काल्पनिक अधिकारी",
+                      )}{" "}
+                  · {stamp(p.created_at, lang)}
+                </small>
+                <p>{p.body}</p>
+              </div>
+            ))
+          : sample.data &&
+            history.data && (
+              <>
+                <p className="bubble">{sample.data.text}</p>
+                <button
+                  className="btn primary"
+                  disabled={busy}
+                  onClick={() =>
+                    act("/demo/message", { language: lang, confirmed: true })
+                  }
+                >
+                  {t("Send sample message", "नमूना संदेश भेजें", "नमुना संदेश पाठवा")}
+                </button>
+              </>
+            )}
+      </section>
+    </div>
+  );
+}
+
+function DistrictInbox() {
   const { scope, region, lang, t, go, refresh } = useApp(),
     { act, busy, error } = useAction();
   const [kind, select] = useState("other"),
@@ -144,8 +275,9 @@ export function District() {
                     confirm(false);
                   }}
                 >
-                  <option>Pune</option>
-                  <option>Mumbai</option>
+                  {districts.map((city) => (
+                    <option key={city}>{city}</option>
+                  ))}
                   <option value="unmapped">
                     {t("Unmapped", "अज्ञात", "अज्ञात")}
                   </option>
@@ -224,7 +356,11 @@ export function District() {
               {!signed ? (
                 <button className="btn" onClick={() => go("account")}>
                   {scope.hosted
-                    ? "Public demo · No private messages"
+                    ? t(
+                        "Public demo · No private messages",
+                        "सार्वजनिक अभ्यास · निजी संदेश बंद हैं",
+                        "सार्वजनिक सराव · खाजगी संदेश बंद आहेत",
+                      )
                     : t("Sign in to share", "लॉग इन करें", "प्रवेश करा")}
                 </button>
               ) : review ? (
@@ -418,8 +554,9 @@ export function Regional() {
             value={district}
             onChange={(e) => choose(e.target.value as Region)}
           >
-            <option>Pune</option>
-            <option>Mumbai</option>
+            {districts.map((city) => (
+              <option key={city}>{city}</option>
+            ))}
           </select>
         </label>
         <button className="btn primary">{t("Follow", "जोड़ें", "जोडा")}</button>

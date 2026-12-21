@@ -931,7 +931,19 @@ export function Reports() {
   }, [data, path, scope]);
   const [confirmed, update] = useState<Report>();
   const rows = (data || saved || []).map((r) =>
-    confirmed?.id === r.id && confirmed.version > r.version ? confirmed : r,
+    scope.hosted
+      ? {
+          ...r,
+          description: t(
+            "Synthetic drill · water in the training hall",
+            "काल्पनिक अभ्यास · प्रशिक्षण कक्ष में पानी",
+            "काल्पनिक सराव · प्रशिक्षण कक्षात पाणी",
+          ),
+          location: t("Exercise sector", "अभ्यास क्षेत्र", "सराव क्षेत्र"),
+        }
+      : confirmed?.id === r.id && confirmed.version > r.version
+        ? confirmed
+        : r,
   );
   const now = useClock();
   const included = rows.filter(
@@ -953,11 +965,17 @@ export function Reports() {
         {citizen && (
           <button className="btn danger" onClick={sos}>
             <Radio />
-            {t("Send SOS", "SOS भेजें", "SOS पाठवा")}
+            {scope.hosted
+              ? t(
+                  "Simulate a flood report",
+                  "बाढ़ रिपोर्ट का अभ्यास",
+                  "पूर अहवालाचा सराव",
+                )
+              : t("Send SOS", "SOS भेजें", "SOS पाठवा")}
           </button>
         )}
       </div>
-      <Queue />
+      {!scope.hosted && <Queue />}
       <div className="row filters">
         <input
           type="search"
@@ -1090,14 +1108,35 @@ export function Reports() {
           </button>
         )}
       </div>
-      {current && (
-        <Review
-          key={current.id}
-          r={current}
-          reports={rows}
-          update={update}
+      {current && scope.hosted ? (
+        <Modal
+          title={"SOS #" + current.id + " · " + statusText(current.status, t)}
           close={() => select(0)}
-        />
+        >
+          <p>{current.description}</p>
+          <small>
+            {scope.region} · {stamp(current.updated_at, lang)} IST
+          </small>
+          {current.status === "acknowledged" && (
+            <p>
+              {t(
+                "Scripted exercise acknowledgment. No live operator or dispatch.",
+                "यह अभ्यास की स्वचालित पुष्टि है। कोई कर्मचारी शामिल नहीं है और कोई मदद नहीं भेजी गई है।",
+                "ही सरावाची स्वयंचलित पोच आहे. कोणताही कर्मचारी सहभागी नाही आणि मदत पाठवलेली नाही.",
+              )}
+            </p>
+          )}
+        </Modal>
+      ) : (
+        current && (
+          <Review
+            key={current.id}
+            r={current}
+            reports={rows}
+            update={update}
+            close={() => select(0)}
+          />
+        )
       )}
     </section>
   );

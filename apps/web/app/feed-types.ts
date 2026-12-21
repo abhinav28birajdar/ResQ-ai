@@ -1,5 +1,11 @@
 // Public API. All instants UTC ISO 8601, daily dates Gregorian in Asia/Kolkata.
-export type FeedRegion = "Pune" | "Mumbai";
+export const districts = ["Pune", "Mumbai", "Nagpur"] as const;
+export type FeedRegion = (typeof districts)[number];
+export const centres: Record<FeedRegion, [number, number]> = {
+  Pune: [73.8567, 18.5204],
+  Mumbai: [72.8777, 19.076],
+  Nagpur: [79.0882, 21.1458],
+};
 export type FeedLanguage = "en" | "hi" | "mr";
 export type FeedHazard =
   | "flood"

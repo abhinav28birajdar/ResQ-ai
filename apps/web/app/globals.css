@@ -1,5 +1,11 @@
 @import "tailwindcss" source(none);
 @source "./**/*.{ts,tsx}";
+:root.high-contrast, :root[data-theme="dark"].high-contrast {
+  --muted: var(--ink);
+  --line: var(--ink);
+}
+:root.large-type body { font-size: 19px; }
+:root.large-type :is(input,textarea,select,button,small,p,label) { font-size: max(1rem, 18px); }
 :root {
   --bg: #f5f8f7;
   --paper: #fff;

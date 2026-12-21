@@ -11,14 +11,13 @@ import {
   signInWithPopup,
   signOut,
 } from "firebase/auth";
-import { getFirestore, setDoc, doc } from "firebase/firestore";
 import {
   getToken,
   initializeAppCheck,
   ReCaptchaV3Provider,
   type AppCheck,
 } from "firebase/app-check";
-import { save, type Scope, type Lang } from "./core";
+import { save, type Scope } from "./core";
 let check: AppCheck | undefined;
 export function setup() {
   const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT;
@@ -50,7 +49,6 @@ export async function federated(
   email: string,
   password: string,
   scope: Scope,
-  lang: Lang,
 ) {
   const app = setup(),
     auth = getAuth(app);
@@ -89,11 +87,6 @@ export async function federated(
     throw Error("Account exchange unavailable");
   }
   const { user } = await res.json();
-  await setDoc(
-    doc(getFirestore(app), "preferences", result.user.uid),
-    { language: lang, largeText: false, contrast: false },
-    { merge: true },
-  ).catch(() => {});
   save("region", user.region);
   location.hash = "home";
   location.reload();

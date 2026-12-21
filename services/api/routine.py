@@ -8,11 +8,12 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter
 from pydantic import Field
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, select
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, and_, or_, select
 from sqlalchemy.orm import DeclarativeBase
 from starlette.concurrency import run_in_threadpool
 
 from services.intelligence import feeds
+from services.regions import REGIONS
 from services.worker.transport import ROUTINE, payload, routine_send
 
 from .common import DB, Actor, Form, digest, fields, notify, require
@@ -174,7 +175,7 @@ async def collect():
     while True:
         try:
             weather = {}
-            for region in ("Pune", "Mumbai"):
+            for region in REGIONS:
                 weather[region] = (await feeds.latest(region, "en"))["weather"]
             await run_in_threadpool(record, weather)
         except Exception as exc:  # noqa: BLE001 - retain previous public cache
@@ -231,7 +232,7 @@ def dispatch(db, at, sender=None):
         if not sender and (
             os.getenv("RESQ_ROUTINE_TEST_HANDLE") != i.handle
             or not os.getenv("RESQ_FIREBASE_PROJECT")
-            or os.getenv("RESQ_HOSTED")
+            or settings.hosted
         ):
             d.state = "unavailable"
             continue
@@ -257,6 +258,58 @@ def dispatch(db, at, sender=None):
                 d.state = "failed"
             else:
                 d.due = plus(at, 2**d.attempts * 10 + random.randint(1, 8))
+
+
+def snapshot(db, actor, device, at):
+    """Only opted-in, current routine categories and their Indian calendar days.
+
+    Exclude all bulletin rows, text, delivery identifiers, locations and tokens.
+    Account summaries need no push registration. Provider events are specific to
+    the current opted-in installation and never imply device acknowledgment.
+    """
+    pref = db.get(Schedule, actor.id)
+    rows = db.execute(
+        select(Delivery.kind, Delivery.due)
+        .join(Installation, Delivery.installation == Installation.id)
+        .where(
+            Delivery.uid == actor.id,
+            Installation.uid == actor.id,
+            Delivery.bulletin.is_(None),
+            Delivery.kind.in_(ROUTINE),
+            Delivery.due <= at,
+            Delivery.expiry > at,
+            or_(
+                and_(
+                    Delivery.channel == "summary",
+                    Delivery.kind.in_(("daily_weather", "weekly_weather")),
+                    Delivery.state == "available",
+                ),
+                and_(
+                    Delivery.channel == "routine",
+                    Delivery.state == "provider accepted",
+                    Installation.device == device.id,
+                    Installation.active,
+                    Installation.routine,
+                    Installation.token.is_not(None),
+                ),
+            ),
+        )
+        .order_by(Delivery.due.desc(), Delivery.id.desc())
+        .limit(100)
+    )
+    items = []
+    for kind, due in rows:
+        if kind in {"daily_weather", "weekly_weather"} and not (
+            pref and getattr(pref, kind.split("_")[0])
+        ):
+            continue
+        day = datetime.fromisoformat(due).astimezone(IST).date().isoformat()
+        item = {"day": day, "kind": kind}
+        if item not in items:
+            items.append(item)
+        if len(items) == 20:
+            break
+    return {"items": items}
 
 
 @router.get("/routine/history")

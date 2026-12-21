@@ -21,18 +21,6 @@ async function proxy(req: NextRequest) {
   const name =
     process.env.RESQ_HOSTED === "1" ? "__Host-resq-drill" : "resq_session";
   const cookie = req.cookies.get(name)?.value;
-  if (process.env.RESQ_HOSTED === "1" && url.pathname.endsWith("/demo/reset")) {
-    return Response.json(
-      { reset: true },
-      {
-        headers: {
-          "Set-Cookie":
-            "__Host-resq-drill=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax",
-          "Cache-Control": "no-store",
-        },
-      },
-    );
-  }
   if (cookie && /^[A-Za-z0-9_-]+$/.test(cookie))
     headers.set("cookie", name + "=" + cookie);
   for (const key of [

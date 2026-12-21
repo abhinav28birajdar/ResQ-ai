@@ -1,14 +1,17 @@
 """Optional Firebase and OIDC sign-in. No privileged role is inferred from an identity token."""
 
 import os
-from datetime import UTC, datetime
+from contextlib import contextmanager
+from datetime import UTC, date, datetime
 from functools import lru_cache
 from typing import Literal
 
 import jwt
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, StrictBool, field_validator
 from sqlalchemy import delete, select
+
+from services.worker.transport import ROUTINE
 
 from .accounts import current, issue
 from .common import DB, Actor, Form, Language, Region, digest, require
@@ -39,6 +42,10 @@ def firebase():
     )
 
 
+def valid_uid(uid):
+    return bool(uid and "/" not in uid and uid not in {".", ".."} and len(uid) <= 128)
+
+
 def active(db, device):
     """Recheck both provider and Firestore access before honoring a cloud session."""
     if device.provider != "firebase":
@@ -51,7 +58,7 @@ def active(db, device):
     try:
         app = firebase()
         project, uid = binding.subject.split("|", 1)
-        if project != settings.firebase_project:
+        if project != settings.firebase_project or not valid_uid(uid):
             return False
         user = auth.get_user(uid, app=app)
         if (
@@ -104,6 +111,7 @@ def claims(body, request):
             )
         data = auth.verify_id_token(token, app=app, check_revoked=True)
         require(data["aud"] == os.environ["RESQ_FIREBASE_PROJECT"])
+        require(valid_uid(data["sub"]), "Invalid Firebase user ID")
     else:
         issuer = os.environ["RESQ_OIDC_ISSUER"]
         require(issuer.startswith("https://"))
@@ -185,6 +193,122 @@ def exchange(body: Exchange, request: Request, response: Response, db: DB):
         )
     result["expires"] = device.expires
     return result
+
+
+class Preferences(Form):
+    language: Language
+    contrast: StrictBool
+    largeText: StrictBool
+
+
+class SyncRequest(Form):
+    consent: StrictBool
+
+
+class SavePreferences(SyncRequest):
+    preferences: Preferences
+
+
+class RoutineItem(Form):
+    day: date
+    kind: str
+
+    @field_validator("kind")
+    @classmethod
+    def routine_only(cls, kind):
+        if kind not in ROUTINE:
+            raise ValueError("Unsupported routine category")
+        return kind
+
+
+class RoutineInbox(Form):
+    items: list[RoutineItem] = Field(max_length=20)
+
+
+@contextmanager
+def cloud_documents(db, actor):
+    """Only the authenticated session selects a project and document owner."""
+    device = current(db)
+    require(
+        not settings.hosted
+        and settings.firebase_project
+        and actor.role == "citizen"
+        and not actor.demo
+        and device.provider == "firebase"
+        and device.uid == actor.id
+        and not device.revoked
+        and device.expires > now(),
+        "Sign in with a Firebase resident account",
+    )
+    # The Actor dependency has verified provider and Firestore access on this
+    # request. Never accept a UID or a Firestore path from a client.
+    binding = db.get(CloudSession, device.id)
+    require(binding, "Session revoked", 401)
+    project, _, uid = binding.subject.partition("|")
+    require(
+        project == settings.firebase_project and valid_uid(uid), "Invalid session", 401
+    )
+    from firebase_admin import firestore
+
+    try:
+        store = firestore.client(app=firebase())
+        preferences = store.collection("preferences").document(uid)
+        inbox = (
+            store.collection("users")
+            .document(uid)
+            .collection("inbox")
+            .document("routine")
+        )
+        yield store, preferences, inbox
+    except HTTPException:
+        raise
+    except Exception:  # noqa: BLE001 - redact document paths, UIDs and provider errors
+        raise HTTPException(503, "Cloud sync unavailable") from None
+
+
+@router.get("/auth/cloud")
+def read_cloud(db: DB, actor: Actor):
+    with cloud_documents(db, actor) as (_, preferences, inbox):
+        prefs = preferences.get(timeout=5, retry=None)
+        saved = inbox.get(timeout=5, retry=None)
+        return {
+            "preferences": Preferences.model_validate(prefs.to_dict())
+            if prefs.exists
+            else None,
+            "inbox": RoutineInbox.model_validate(saved.to_dict())
+            if saved.exists
+            else None,
+        }
+
+
+@router.post("/auth/cloud/preferences")
+def save_preferences(body: SavePreferences, db: DB, actor: Actor):
+    require(body.consent, "Confirm saving preferences", 422)
+    with cloud_documents(db, actor) as (_, preferences, _):
+        preferences.set(body.preferences.model_dump(), timeout=5, retry=None)
+    actor.language = body.preferences.language
+    return body.preferences
+
+
+@router.post("/auth/cloud/inbox")
+def sync_inbox(body: SyncRequest, db: DB, actor: Actor):
+    from .routine import snapshot
+
+    require(body.consent, "Confirm routine inbox sync", 422)
+    with cloud_documents(db, actor) as (_, _, inbox):
+        data = RoutineInbox.model_validate(snapshot(db, actor, current(db), now()))
+        inbox.set(data.model_dump(mode="json"), timeout=5, retry=None)
+    return data
+
+
+@router.delete("/auth/cloud")
+def clear_cloud(db: DB, actor: Actor):
+    with cloud_documents(db, actor) as (store, preferences, inbox):
+        batch = store.batch()
+        batch.delete(preferences)
+        batch.delete(inbox)
+        batch.commit(timeout=5, retry=None)
+    return {"cleared": True}
 
 
 class Registration(Form):

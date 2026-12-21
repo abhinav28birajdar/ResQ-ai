@@ -1,6 +1,7 @@
 """Run an isolated exercise on one Render port with an internal API."""
 
 import os
+from contextlib import contextmanager
 import signal
 import subprocess
 import sys
@@ -8,6 +9,23 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+
+
+@contextmanager
+def temporary_database():
+    directory = tempfile.TemporaryDirectory(prefix="resq-preview-")
+    try:
+        yield directory.name
+    finally:
+        # Windows can hold the SQLite file briefly after uvicorn has exited.
+        for attempt in range(11):
+            try:
+                directory.cleanup()
+                break
+            except PermissionError as exc:
+                if getattr(exc, "winerror", None) != 32 or attempt == 10:
+                    raise
+                time.sleep(0.25)
 
 
 def main():
@@ -24,7 +42,7 @@ def main():
         raise RuntimeError("Configure an HTTPS preview URL")
     private = f"http://127.0.0.1:{internal}"
     children = []
-    with tempfile.TemporaryDirectory(prefix="resq-preview-") as data:
+    with temporary_database() as data:
         env = {
             **os.environ,
             "RESQ_HOSTED": "1",

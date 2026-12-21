@@ -145,6 +145,7 @@ async def dispatch(request, call_next, start, mutating):
         and request.url.path
         not in {
             VERSION + "/demo/report",
+            VERSION + "/demo/message",
             VERSION + "/notifications/read",
             VERSION + "/demo/reset",
             VERSION + "/water/calculate",
@@ -309,8 +310,62 @@ if preview.ENABLED:
             )
         return {"id": row.id, "status": row.status}
 
+    from typing import Literal
+
+    from .common import Form, Language
+
+    class ExerciseMessage(Form):
+        language: Language
+        confirmed: Literal[True]
+
+    samples = {
+        "en": (
+            "Drill · Is the training hall open?",
+            "Simulated district reply · The exercise hall is closed. This is a fictional location.",
+        ),
+        "hi": (
+            "अभ्यास · क्या प्रशिक्षण कक्ष खुला है?",
+            "जिले का काल्पनिक उत्तर · अभ्यास कक्ष बंद है। यह काल्पनिक स्थान है।",
+        ),
+        "mr": (
+            "सराव · प्रशिक्षण कक्ष उघडा आहे का?",
+            "जिल्ह्याचे काल्पनिक उत्तर · सराव कक्ष बंद आहे. हे काल्पनिक ठिकाण आहे.",
+        ),
+    }
+
+    @app.get(VERSION + "/demo/message")
+    def message_preview(language: Language):
+        return {"text": samples[language][0]}
+
+    @app.post(VERSION + "/demo/message")
+    def exercise_message(body: ExerciseMessage, db: DB, actor: Actor):
+        # Both posts are server-defined. No visitor gains access to a staff workspace.
+        prompt, sample_reply = samples[body.language]
+        db.info["key"] = f"demo-thread-{actor.region}-{body.language}"
+        result = hub.create(
+            hub.Problem(
+                text=prompt,
+                language=body.language,
+                confirmed=True,
+                region=actor.region,
+                category="facility",
+            ),
+            db,
+            actor,
+        )
+        staff = resolve(db, actor.region, "operator", True)
+        db.info["key"] = f"demo-response-{result['id']}"
+        hub.reply(
+            result["id"],
+            hub.Reply(text=sample_reply, language=body.language, confirmed=True),
+            db,
+            staff,
+        )
+        return {"id": result["id"], "simulated": True}
+
     @app.post(VERSION + "/demo/reset")
-    def reset(response: Response):
+    def reset(request: Request, response: Response):
+        preview.reset(request.cookies.get("__Host-resq-drill"))
         response.delete_cookie("__Host-resq-drill", secure=True, httponly=True)
         return {"reset": True}
 

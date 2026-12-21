@@ -1,6 +1,10 @@
 import * as Secure from "expo-secure-store";
 import { File, Paths } from "expo-file-system";
-import { getRandomBytes } from "expo-crypto";
+import {
+  CryptoDigestAlgorithm,
+  digestStringAsync,
+  getRandomBytes,
+} from "expo-crypto";
 import { gcm } from "@noble/ciphers/aes.js";
 import {
   bytesToHex,
@@ -33,18 +37,35 @@ export type Job = {
   error?: string;
 };
 export type Journal = { jobs: Job[]; reports: Report[] };
-const secure = "resq-session";
-export async function restore(): Promise<Session | null> {
+// Older resq-session and resq-<uid> records have no server binding. Keep them
+// sealed in place. Guessing the owner could send private data to another API.
+async function namespace(api: string, cloud: boolean) {
+  const hash = await digestStringAsync(
+    CryptoDigestAlgorithm.SHA256,
+    JSON.stringify([api, cloud]),
+  );
+  return "resq-v2-" + hash;
+}
+export async function restore(
+  api: string,
+  cloud: boolean,
+): Promise<Session | null> {
+  const secure = (await namespace(api, cloud)) + "-session";
   return JSON.parse((await Secure.getItemAsync(secure)) || "null");
 }
-export async function saveSession(session: Session | null) {
+export async function saveSession(
+  api: string,
+  cloud: boolean,
+  session: Session | null,
+) {
+  const secure = (await namespace(api, cloud)) + "-session";
   if (!session) return Secure.deleteItemAsync(secure);
   await Secure.setItemAsync(secure, JSON.stringify(session), {
     keychainAccessible: Secure.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
 }
-export async function vault(uid: number) {
-  const name = "resq-" + uid;
+export async function vault(api: string, cloud: boolean, uid: number) {
+  const name = (await namespace(api, cloud)) + "-" + uid;
   const file = new File(Paths.document, name + ".bin"),
     backup = new File(Paths.document, name + ".previous");
   let key = await Secure.getItemAsync(name);
@@ -98,7 +119,13 @@ export async function vault(uid: number) {
   async function clear() {
     for (const f of [file, backup, pending()]) if (f.exists) f.delete();
     await Secure.deleteItemAsync(name);
-    await Secure.deleteItemAsync(secure);
   }
-  return { read, save, clear };
+  function lock() {
+    // Keep pending writes for reauthentication to this server and identity.
+    // Remove cached server data, including the previous snapshot.
+    const { jobs } = read();
+    save({ jobs, reports: [] });
+    if (backup.exists) backup.delete();
+  }
+  return { read, save, clear, lock };
 }

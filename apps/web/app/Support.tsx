@@ -336,11 +336,11 @@ export function Preferences({
       <div className="panel stack">
         <h2>Privacy & terms · draft for review</h2>
         <p>
-          This computer hosts a shared training exercise for Pune and Mumbai.
-          Anyone with local access can switch workspaces. Use fictitious details
-          and permitted files only. SOS reports stay in this installation. No
-          emergency service monitors it. For real emergencies in India call{" "}
-          <a href="tel:112">112</a>.
+          This computer hosts a shared training exercise for Pune, Mumbai and
+          Nagpur. Anyone with local access can switch workspaces. Use fictitious
+          details and permitted files only. SOS reports stay in this
+          installation. No emergency service monitors it. For real emergencies
+          in India call <a href="tel:112">112</a>.
         </p>
         <p>
           The browser stores preferences, saved guides and public updates.

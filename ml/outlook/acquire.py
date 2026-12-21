@@ -16,6 +16,23 @@ ROOT = DATA / "outlook"
 LICENSE = "GloFAS via Open-Meteo, Copernicus EMS, CC BY 4.0 attribution"
 
 
+def validate_series(row, kind):
+    field, unit = {
+        "flow": ("river_discharge", "m³/s"),
+        "rain": ("precipitation_sum", "mm"),
+    }[kind]
+    units = row.get("daily_units", {})
+    if (
+        units.get("time") != "iso8601"
+        or units.get(field) != unit
+        or row.get("utc_offset_seconds") != 0
+    ):
+        raise ValueError("Unexpected time basis or measurement units")
+    days = row["daily"]["time"]
+    if not days or days[0] != "2014-01-01" or days[-1] != "2024-12-31":
+        raise ValueError("Date mismatch")
+
+
 def acquire():
     for name, (latitude, longitude, split) in SITES.items():
         args = {
@@ -45,12 +62,7 @@ def acquire():
                 endpoint + urlencode({**args, **settings}), path, credit, 500000
             )
             row = load(path)
-            if (
-                row["utc_offset_seconds"] != 0
-                or row["daily"]["time"][0] != "2014-01-01"
-                or row["daily"]["time"][-1] != "2024-12-31"
-            ):
-                raise ValueError("Date mismatch")
+            validate_series(row, kind)
         save(
             ROOT / name / "sources.json",
             {"sources": sources, "site": name, "split": split},

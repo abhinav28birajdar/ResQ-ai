@@ -13,7 +13,7 @@ import {
   useData,
   type Shelter,
 } from "./core";
-import type { Facility } from "./feed-types";
+import { centres, type Facility } from "./feed-types";
 import { EventDetail, EventIcon, useEvents } from "./Overview";
 type Point = {
   id: string;
@@ -50,7 +50,7 @@ export function GeoMap({
         if (stop || !box.current) return;
         m = new lib.Map({
           container: box.current,
-          center: region === "Pune" ? [73.8567, 18.5204] : [72.8777, 19.076],
+          center: centres[region],
           zoom: world ? 1.6 : 10.4,
           maxZoom: 18,
           attributionControl: false,

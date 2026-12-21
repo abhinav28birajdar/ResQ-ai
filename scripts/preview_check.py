@@ -57,7 +57,8 @@ def local():
                 verify(origin)
             finally:
                 stop.touch()
-                service.wait(timeout=40)
+                if service.wait(timeout=40) != 0:
+                    raise RuntimeError("Preview shutdown failed")
 
 
 if __name__ == "__main__":

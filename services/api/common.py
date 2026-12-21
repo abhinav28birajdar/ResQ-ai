@@ -12,6 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from services.regions import Region
+
 from .database import LOCAL, key, scope, transaction
 from .schema_v1 import Audit, Job, Mutation, Notification, User
 
@@ -23,7 +25,6 @@ class Form(BaseModel):
 
 
 Language = Literal["en", "hi", "mr"]
-Region = Literal["Pune", "Mumbai"]
 Hazard = Literal[
     "flood",
     "earthquake",

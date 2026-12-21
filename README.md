@@ -1,6 +1,6 @@
 # ResQ-ai
 
-ResQ combines regional weather and hazard information, encrypted offline reporting, district response exercises, water storage planning and historical flood research for Pune and Mumbai. The browser app uses Next.js, FastAPI and a SQL worker. The Expo client targets Android and iOS.
+ResQ combines regional weather and hazard information, encrypted offline reporting, district response exercises, and water storage planning for Pune, Mumbai and Nagpur. Separate historical studies cover flood extent in Tanzania, damage in Germany and river flow with a Pune holdout. The browser app uses Next.js, FastAPI and a SQL worker. The Expo client targets Android and iOS.
 
 **No emergency service receives an SOS from this installation.** Use only fictional records. Follow [official resources](docs/SAFETY.md) in a real emergency.
 

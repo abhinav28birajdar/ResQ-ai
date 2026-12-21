@@ -1,6 +1,6 @@
 # ResQ AI regional coordination
 
-ResQ AI is a responsive disaster reporting and coordination system for India. The local deployment is a supervised exercise in Pune and Mumbai. It has no official dispatch connection. Citizens need a low-bandwidth way to record a request even when disconnected. Responders need reviewed information limited to their assignments. Operators and relief partners need accountable decisions and inventory. Administrators manage access and data stewardship. Researchers compare uncertainty on independent observations.
+ResQ AI is a responsive disaster reporting and coordination system for India. The local deployment is a supervised exercise in Pune, Mumbai and Nagpur. It has no official dispatch connection. Citizens need a low-bandwidth way to record a request even when disconnected. Responders need reviewed information limited to their assignments. Operators and relief partners need accountable decisions and inventory. Administrators manage access and data stewardship. Researchers compare uncertainty on independent observations.
 
 ## Release criteria
 

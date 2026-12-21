@@ -1,3 +1,4 @@
+import { Water } from "./Water";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Platform,
@@ -46,6 +47,13 @@ if (
 const cloud = process.env.EXPO_PUBLIC_FIREBASE === "1";
 const initial: Journal = { jobs: [], reports: [] };
 type Vault = Awaited<ReturnType<typeof vault>>;
+class SessionChanged extends Error {}
+const retryable = (code?: string) =>
+  !code ||
+  code === "retry" ||
+  code === "408" ||
+  code === "429" ||
+  Number(code) >= 500;
 export default function App() {
   const [auth, sign] = useState<Session | null>(null),
     [lang, select] = useState("en"),
@@ -94,12 +102,14 @@ export default function App() {
   });
   const [photo, image] = useState<string>(),
     [gps, fix] = useState<Record<string, number | string>>({}),
+    [editing, edit] = useState<string | null>(null),
     [mode, switchMode] = useState("login");
-  const [map, display] = useState(false),
-    [water, estimate] = useState<{ stored: number; overflow: number }>();
+  const [map, display] = useState(false);
   const store = useRef<Vault | null>(null),
+    current = useRef<Session | null>(null),
+    cleanup = useRef(Promise.resolve()),
     lock = useRef(false),
-    sync = useRef(false),
+    sync = useRef<Vault | null>(null),
     detach = useRef<(() => void) | null>(null);
   const dark = useColorScheme() === "dark",
     bg = dark ? "#111e17" : "#eff5f1",
@@ -179,10 +189,12 @@ export default function App() {
     body?: unknown,
     id = randomUUID() as string,
     session = auth,
+    method?: "DELETE",
   ): Promise<T> {
+    if (session && session !== current.current) throw new SessionChanged();
     const file = body instanceof FormData;
     const res = await fetch(base + path, {
-      method: body ? "POST" : "GET",
+      method: method ?? (body ? "POST" : "GET"),
       headers: {
         "x-resq-region": region,
         "Idempotency-Key": id,
@@ -197,11 +209,26 @@ export default function App() {
       body: file ? body : body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(18000),
     });
+    const checkSession = () => {
+      if (session && session !== current.current) throw new SessionChanged();
+    };
+    checkSession();
     if (!res.ok) {
       const detail = await res.json().catch(() => ({}));
+      checkSession();
+      if (
+        session &&
+        (res.status === 401 ||
+          (res.status === 403 && detail.detail === "Membership suspended"))
+      ) {
+        closeSession(false);
+        throw new SessionChanged();
+      }
       throw Error(res.status + " " + (detail.detail || "Retry later"));
     }
-    return res.json();
+    const result = await res.json();
+    checkSession();
+    return result;
   }
   async function run(fn: () => Promise<void>) {
     if (lock.current) return;
@@ -211,6 +238,7 @@ export default function App() {
     try {
       await fn();
     } catch (e) {
+      if (e instanceof SessionChanged) return;
       tell(
         /fetch failed|network request|java\.net|timeout/i.test(String(e))
           ? t(
@@ -225,18 +253,108 @@ export default function App() {
       lock.current = false;
     }
   }
+  function closeSession(discard: boolean) {
+    const v = store.current;
+    current.current = null;
+    store.current = null;
+    recordingOwner.current = null;
+    detach.current?.();
+    detach.current = null;
+    sign(null);
+    inbox([]);
+    show(initial);
+    change({});
+    fix({});
+    image(undefined);
+    attach(undefined);
+    edit(null);
+
+    display(false);
+    disconnect(false);
+    switchMode("login");
+    page(discard ? "home" : "account");
+    tell(
+      discard
+        ? ""
+        : t(
+            "Session ended. Sign in again to resume pending changes.",
+            "सत्र समाप्त हुआ। बाकी बदलाव भेजने के लिए फिर लॉग इन करें।",
+            "सत्र संपले. प्रलंबित बदल पाठवण्यासाठी पुन्हा प्रवेश करा.",
+          ),
+    );
+    cleanup.current = Promise.allSettled([
+      saveSession(base, cloud, null),
+      (async () => {
+        if (discard) await v?.clear();
+        else v?.lock();
+      })(),
+      (async () => {
+        if (!cloud) return;
+        const { getAuth, signOut } =
+          await import("@react-native-firebase/auth");
+        await signOut(getAuth());
+      })(),
+    ]).then((results) => {
+      if (results.some((r) => r.status === "rejected")) {
+        tell(
+          t(
+            "Device cleanup incomplete. Keep this device private.",
+            "डिवाइस का डेटा पूरी तरह नहीं मिटा। डिवाइस निजी रखें।",
+            "फोनवरील माहिती पूर्णपणे पुसली नाही. फोन सुरक्षित ठेवा.",
+          ),
+        );
+      }
+    });
+    return cleanup.current;
+  }
+  async function logout() {
+    if (!auth || auth !== current.current) return;
+    // Initiate server revocation with the current token. A slow or unavailable
+    // server must not block removing access to private data on this device.
+    const revocation = Promise.resolve()
+      .then(() =>
+        fetch(base + "/auth/logout", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + auth.token,
+            "x-resq-account": String(auth.user.id),
+            "x-resq-region": auth.user.region,
+            "Idempotency-Key": randomUUID(),
+          },
+          signal: AbortSignal.timeout(18000),
+        }),
+      )
+      .then((r) => r.ok || r.status === 401)
+      .catch(() => false);
+    await closeSession(true);
+    void revocation.then((done) => {
+      if (!done && !current.current)
+        tell(
+          (prev) =>
+            prev ||
+            t(
+              "Signed out here. Server revocation unconfirmed. Review devices when online.",
+              "यहाँ लॉग आउट हुआ। सर्वर की पुष्टि बाकी है। ऑनलाइन होने पर डिवाइस जाँचें।",
+              "येथे सत्र बंद केले. सर्व्हरची पुष्टी बाकी आहे. ऑनलाइन झाल्यावर उपकरणे तपासा.",
+            ),
+        );
+    });
+  }
   async function enter(s: Session) {
+    await cleanup.current;
     if (
       !Number.isFinite(Date.parse(s.expires)) ||
       Date.parse(s.expires) <= Date.now()
     ) {
-      await saveSession(null);
-      throw Error("Session expired. Sign in again to resume.");
+      await closeSession(false);
+      return;
     }
-    const v = await vault(s.user.id);
-    show(v.read());
+    const v = await vault(base, cloud, s.user.id);
+    const snapshot = v.read();
+    await saveSession(base, cloud, s);
+    current.current = s;
     store.current = v;
-    await saveSession(s);
+    show(snapshot);
     tell("");
     disconnect(false);
     area(s.user.region);
@@ -251,11 +369,12 @@ export default function App() {
   }
   async function flush(force = false) {
     const v = store.current;
-    if (!v || !auth || sync.current) return;
-    sync.current = true;
+    if (!v || !auth || auth !== current.current || sync.current === v) return;
+    sync.current = v;
     try {
       for (const item of v.read().jobs) {
-        if ((!force && item.next > Date.now()) || item.error?.startsWith("409"))
+        if (v !== store.current) return;
+        if ((!force && item.next > Date.now()) || !retryable(item.error))
           continue;
         let temp: File | undefined;
         try {
@@ -292,6 +411,7 @@ export default function App() {
           const j = v.read();
           save(v, { ...j, jobs: j.jobs.filter((a) => a.id !== item.id) });
         } catch (e) {
+          if (v !== store.current) return;
           item.tries++;
           item.error = /^Error: (\d{3})\b/.exec(String(e))?.[1] || "retry";
           item.next = Date.now() + Math.min(300000, 2000 * 2 ** item.tries);
@@ -320,7 +440,7 @@ export default function App() {
         );
       }
     } finally {
-      sync.current = false;
+      if (sync.current === v) sync.current = null;
     }
   }
   function enqueue(
@@ -330,7 +450,7 @@ export default function App() {
     audio?: string,
   ) {
     const v = store.current;
-    if (!v) return;
+    if (!v || auth !== current.current) return;
     const job: Job = {
       id: randomUUID(),
       path,
@@ -342,7 +462,29 @@ export default function App() {
     };
     try {
       const j = v.read();
-      save(v, { ...j, jobs: [...j.jobs, job] });
+      const replacing = path === "/reports" ? editing : null;
+      if (
+        replacing &&
+        !j.jobs.some(
+          (a) =>
+            a.id === replacing &&
+            !a.receipt &&
+            ["413", "422"].includes(a.error || ""),
+        )
+      ) {
+        tell(
+          t(
+            "Reopen the pending report.",
+            "बाकी रिपोर्ट फिर खोलें।",
+            "प्रलंबित अहवाल पुन्हा उघडा.",
+          ),
+        );
+        return;
+      }
+      save(v, {
+        ...j,
+        jobs: [...j.jobs.filter((a) => a.id !== replacing), job],
+      });
     } catch {
       tell(
         t(
@@ -355,6 +497,7 @@ export default function App() {
     }
     image(undefined);
     attach(undefined);
+    edit(null);
     fix({});
     change({});
     page("reports");
@@ -362,6 +505,80 @@ export default function App() {
     void flush().catch(() => {
       if (v === store.current) disconnect(true);
     });
+  }
+  function revise(item: Job) {
+    const {
+      description,
+      location,
+      needs,
+      people,
+      hazard,
+      lat,
+      lng,
+      accuracy,
+      captured_at,
+    } = item.payload;
+    change({
+      description: String(description || ""),
+      location: String(location || ""),
+      people: people == null ? "" : String(people),
+      needs: Array.isArray(needs) ? needs.join(", ") : "",
+      hazard: String(hazard || "flood"),
+    });
+    fix(
+      typeof lat === "number" && typeof lng === "number"
+        ? {
+            lat,
+            lng,
+            ...(typeof accuracy === "number" ? { accuracy } : {}),
+            ...(typeof captured_at === "string" ? { captured_at } : {}),
+          }
+        : {},
+    );
+    image(item.photo);
+    attach(item.voice);
+    edit(item.id);
+    page("sos");
+  }
+  function discardJob(item: Job, dropMedia = false) {
+    const v = store.current;
+    if (!v || auth !== current.current) return;
+    try {
+      const j = v.read();
+      const target = j.jobs.find((a) => a.id === item.id);
+      if (!target || retryable(target.error)) return;
+      if (dropMedia && target.receipt) {
+        if (target.photo) delete target.photo;
+        else delete target.voice;
+        target.next = 0;
+        target.tries = 0;
+        delete target.error;
+      }
+      const hasMore = dropMedia && (target.photo || target.voice);
+      save(v, {
+        ...j,
+        jobs: hasMore ? j.jobs : j.jobs.filter((a) => a.id !== target.id),
+      });
+      if (editing === target.id) {
+        edit(null);
+        change({});
+        fix({});
+        image(undefined);
+        attach(undefined);
+      }
+      if (hasMore)
+        void flush().catch(() => {
+          if (v === store.current) disconnect(true);
+        });
+    } catch {
+      tell(
+        t(
+          "Could not update the queue.",
+          "कतार नहीं बदली।",
+          "रांग बदलता आली नाही.",
+        ),
+      );
+    }
   }
   useEffect(() => {
     if (menu !== "sos" && recording) {
@@ -372,28 +589,28 @@ export default function App() {
   useEffect(() => {
     if (!auth) return;
     const expire = () => {
-      if (Date.parse(auth.expires) > Date.now()) return;
-      detach.current?.();
-      store.current = null;
-      sign(null);
-      inbox([]);
-      show(initial);
-      change({});
-      fix({});
-      image(undefined);
-      attach(undefined);
-      page("account");
-      tell("Session expired. Sign in again to resume.");
-      void saveSession(null);
+      if (auth !== current.current || Date.parse(auth.expires) > Date.now())
+        return;
+      void closeSession(false);
     };
     const timer = setInterval(expire, 5000);
     return () => clearInterval(timer);
   }, [auth]);
   useEffect(() => {
-    void restore()
-      .then((s) => s && enter(s))
-      .catch((e) => tell(String(e)));
-    return () => detach.current?.();
+    let active = true;
+    busy(true);
+    void restore(base, cloud)
+      .then((s) => (active && s ? enter(s) : undefined))
+      .catch((e) => {
+        if (active) tell(String(e));
+      })
+      .finally(() => {
+        if (active) busy(false);
+      });
+    return () => {
+      active = false;
+      detach.current?.();
+    };
   }, []);
   useEffect(() => {
     let active = true;
@@ -522,9 +739,9 @@ export default function App() {
           button(["English", "हिन्दी", "मराठी"][i], () => select(l)),
         )}
         {!auth &&
-          button(region === "Pune" ? "Mumbai" : "Pune", () =>
-            area(region === "Pune" ? "Mumbai" : "Pune"),
-          )}
+          ["Pune", "Mumbai", "Nagpur"]
+            .filter((city) => city !== region)
+            .map((city) => button(city, () => area(city)))}
       </View>
       <View style={row}>
         {Object.entries(tr).map(([key, title]) =>
@@ -617,41 +834,27 @@ export default function App() {
         </>
       )}
       {menu === "water" && (
-        <View style={card}>
-          {[
-            ["area", t("Area m²", "क्षेत्र m²", "क्षेत्रफळ m²")],
-            ["rain", t("Rain mm", "बारिश mm", "पाऊस mm")],
-            ["efficiency", t("Efficiency 0–1", "दक्षता 0–1", "कार्यक्षमता 0–1")],
-            ["capacity", t("Capacity L", "क्षमता L", "क्षमता L")],
-            ["fill", t("Fill L", "मौजूदा पानी L", "सध्याचा साठा L")],
-          ].map(([key, title]) => field(key, title))}
-          {button(
-            t("Calculate", "गणना करें", "गणना करा"),
-            () =>
-              void run(async () =>
-                estimate(
-                  await api(
-                    "/water/calculate",
-                    Object.fromEntries(
-                      ["area", "rain", "efficiency", "capacity", "fill"].map(
-                        (k) => [k, form[k]?.trim() ? Number(form[k]) : null],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          )}
-          {water &&
-            line(
-              water.stored +
-                " L · " +
-                t("Overflow", "बहाव", "ओसंडले") +
-                " " +
-                water.overflow +
-                " L",
-              true,
-            )}
-        </View>
+        <Water
+          key={JSON.stringify([auth?.user.id, region, lang])}
+          weather={feed?.region === region ? feed.weather : null}
+          hub={{
+            auth,
+            region,
+            lang,
+            ink,
+            paper,
+            card,
+            row,
+            t,
+            button,
+            line,
+            tell,
+            run,
+            call: (path, body, id, method) => api(path, body, id, auth, method),
+            help: () => page("guide"),
+            signedIn: () => !!auth && current.current === auth,
+          }}
+        />
       )}
       {menu === "account" &&
         (auth ? (
@@ -686,22 +889,7 @@ export default function App() {
                   { text: t("Cancel", "रद्द करें", "रद्द करा") },
                   {
                     text: t("Sign out", "लॉग आउट", "बाहेर पडा"),
-                    onPress: () =>
-                      void run(async () => {
-                        if (sync.current) throw Error("Sync running");
-                        await api("/auth/logout", {});
-                        detach.current?.();
-                        await store.current?.clear();
-                        store.current = null;
-                        sign(null);
-                        inbox([]);
-                        show(initial);
-                        change({});
-                        fix({});
-                        image(undefined);
-                        attach(undefined);
-                        page("home");
-                      }),
+                    onPress: () => void run(logout),
                   },
                 ],
               ),
@@ -812,8 +1000,17 @@ export default function App() {
       {menu === "sos" && auth && !staff && (
         <View style={card}>
           {line("SOS · " + region, true)}
+          {editing &&
+            line(
+              t(
+                "Editing a rejected drill report",
+                "अस्वीकृत अभ्यास रिपोर्ट में बदलाव",
+                "नाकारलेल्या सराव अहवालात बदल",
+              ),
+            )}
           {field("description", t("What happened?", "क्या हुआ?", "काय झाले?"))}
           {field("location", t("Landmark", "स्थान", "ठिकाण"))}
+          {field("people", t("People affected", "प्रभावित लोग", "बाधित व्यक्ती"))}
           {field("needs", t("Needs", "ज़रूरतें", "गरजा"))}
           <View style={row}>
             {[
@@ -834,10 +1031,18 @@ export default function App() {
                 if (
                   !(await Location.requestForegroundPermissionsAsync()).granted
                 )
-                  throw Error("GPS unavailable. Enter a landmark.");
+                  return tell(
+                    t(
+                      "GPS unavailable. Enter a landmark.",
+                      "GPS उपलब्ध नहीं। स्थान लिखें।",
+                      "GPS उपलब्ध नाही. ठिकाण लिहा.",
+                    ),
+                  );
+                if (auth !== current.current) return;
                 const p = await Location.getCurrentPositionAsync({
                   accuracy: Location.Accuracy.Balanced,
                 });
+                if (auth !== current.current) return;
                 fix({
                   lat: p.coords.latitude,
                   lng: p.coords.longitude,
@@ -846,6 +1051,8 @@ export default function App() {
                 });
               }),
           )}
+          {gps.lat != null &&
+            button(t("Remove GPS", "GPS हटाएँ", "GPS काढा"), () => fix({}))}
           {button(
             photo
               ? t("Remove photo", "फ़ोटो हटाएँ", "फोटो काढा")
@@ -858,6 +1065,7 @@ export default function App() {
                   quality: 0.55,
                   mediaTypes: ["images"],
                 });
+                if (auth !== current.current) return;
                 if (!r.canceled && r.assets[0].base64) {
                   if (r.assets[0].base64.length > 6500000)
                     throw Error("Select a smaller photo");
@@ -890,11 +1098,16 @@ export default function App() {
                       "माइकची परवानगी नाही. मजकूर पाठवा.",
                     ),
                   );
+                if (auth !== current.current) return;
                 await setAudioModeAsync({
                   allowsRecording: true,
                   playsInSilentMode: true,
                 });
                 await recorder.prepareToRecordAsync();
+                if (auth !== current.current) {
+                  await recorder.stop();
+                  return;
+                }
                 recordingOwner.current = store.current;
                 recorder.record({ forDuration: 45 });
                 mark(true);
@@ -912,15 +1125,38 @@ export default function App() {
                     "आधी रेकॉर्डिंग थांबवा",
                   ),
                 );
-              if (!form.description?.trim()) return tell("Add a description");
+              if (!form.description?.trim())
+                return tell(t("Add a description", "विवरण लिखें", "वर्णन लिहा"));
+              const count = form.people?.trim();
+              if (count && (!/^\d+$/.test(count) || Number(count) > 100000))
+                return tell(
+                  t(
+                    "Enter 0–100000 people.",
+                    "लोगों की संख्या 0–100000 लिखें।",
+                    "व्यक्तींची संख्या 0–100000 लिहा.",
+                  ),
+                );
+              if (
+                form.description.length > 2400 ||
+                (form.location?.length || 0) > 400 ||
+                (form.needs?.length || 0) > 120
+              )
+                return tell(
+                  t(
+                    "Limits: description 2400, landmark 400, needs 120 characters.",
+                    "विवरण 2400, स्थान 400 और ज़रूरतें 120 अक्षर तक लिखें।",
+                    "वर्णन 2400, ठिकाण 400 आणि गरजा 120 अक्षरांपर्यंत लिहा.",
+                  ),
+                );
               enqueue(
                 "/reports",
                 {
                   client_id: randomUUID(),
                   hazard: form.hazard || "flood",
                   description: form.description,
+                  ...(count ? { people: Number(count) } : {}),
                   location: form.location || "",
-                  needs: form.needs ? [form.needs] : [],
+                  needs: form.needs?.trim() ? [form.needs.trim()] : [],
                   ...gps,
                 },
                 photo,
@@ -969,35 +1205,81 @@ export default function App() {
                         ),
                 )}
                 {line(
-                  item.error?.startsWith("409")
+                  item.error === "409"
                     ? t(
-                        "Assignment changed. Review the current report.",
+                        "Conflict. Review the current report.",
                         "काम बदल गया है। नई रिपोर्ट देखें।",
                         "काम बदलले आहे. नवा अहवाल पहा.",
                       )
-                    : item.error
-                      ? t(
-                          "Waiting to retry",
-                          "फिर प्रयास की प्रतीक्षा",
-                          "पुन्हा प्रयत्नाची प्रतीक्षा",
-                        )
-                      : t("Pending", "बाकी", "प्रलंबित"),
+                    : !retryable(item.error)
+                      ? item.receipt
+                        ? t(
+                            "Upload rejected. The report is still received.",
+                            "फ़ाइल अस्वीकृत। रिपोर्ट मिल गई है।",
+                            "फाइल नाकारली. अहवाल मिळाला आहे.",
+                          )
+                        : t(
+                            "Change rejected. Review before resubmitting.",
+                            "बदलाव अस्वीकृत। दोबारा भेजने से पहले जाँचें।",
+                            "बदल नाकारला. पुन्हा पाठवण्यापूर्वी तपासा.",
+                          ) +
+                          " (" +
+                          item.error +
+                          ")"
+                      : item.error
+                        ? t(
+                            "Waiting to retry",
+                            "फिर प्रयास की प्रतीक्षा",
+                            "पुन्हा प्रयत्नाची प्रतीक्षा",
+                          )
+                        : t("Pending", "बाकी", "प्रलंबित"),
                 )}
-                {item.error?.startsWith("409") &&
+                {item.path === "/reports" &&
+                  !item.receipt &&
+                  ["413", "422"].includes(item.error || "") &&
                   button(
-                    t(
-                      "Discard stale change and review",
-                      "पुराना बदलाव हटाकर समीक्षा करें",
-                      "जुना बदल काढून तपासा",
-                    ),
-                    () => {
-                      const v = store.current!;
-                      const j = v.read();
-                      save(v, {
-                        ...j,
-                        jobs: j.jobs.filter((a) => a.id !== item.id),
-                      });
-                    },
+                    t("Edit rejected report", "रिपोर्ट सुधारें", "अहवाल दुरुस्त करा"),
+                    () => revise(item),
+                  )}
+                {!retryable(item.error) &&
+                  button(
+                    item.receipt && (item.photo || item.voice)
+                      ? item.photo
+                        ? t(
+                            "Discard rejected photo",
+                            "अस्वीकृत फ़ोटो हटाएँ",
+                            "नाकारलेला फोटो काढा",
+                          )
+                        : t(
+                            "Discard rejected voice note",
+                            "अस्वीकृत आवाज़ हटाएँ",
+                            "नाकारलेला आवाज काढा",
+                          )
+                      : t(
+                          "Discard stale change and review",
+                          "पुराना बदलाव हटाकर समीक्षा करें",
+                          "जुना बदल काढून तपासा",
+                        ),
+                    () =>
+                      Alert.alert(
+                        t(
+                          "Discard this local change?",
+                          "स्थानीय बदलाव हटाएँ?",
+                          "स्थानिक बदल काढायचा?",
+                        ),
+                        undefined,
+                        [
+                          {
+                            text: t("Cancel", "रद्द करें", "रद्द करा"),
+                            style: "cancel",
+                          },
+                          {
+                            text: t("Discard", "हटाएँ", "काढा"),
+                            style: "destructive",
+                            onPress: () => discardJob(item, !!item.receipt),
+                          },
+                        ],
+                      ),
                   )}
               </View>
             ))}
@@ -1016,8 +1298,18 @@ export default function App() {
               <MapView
                 style={{ height: 240 }}
                 initialRegion={{
-                  latitude: region === "Pune" ? 18.52 : 19.08,
-                  longitude: region === "Pune" ? 73.85 : 72.88,
+                  latitude:
+                    region === "Nagpur"
+                      ? 21.1458
+                      : region === "Pune"
+                        ? 18.52
+                        : 19.08,
+                  longitude:
+                    region === "Nagpur"
+                      ? 79.0882
+                      : region === "Pune"
+                        ? 73.85
+                        : 72.88,
                   latitudeDelta: 0.8,
                   longitudeDelta: 0.8,
                 }}

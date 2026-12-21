@@ -74,10 +74,10 @@ The Android 15 drill stopped the test API, queued a synthetic report, force-stop
 
 Version 1.0.0, Expo 58.1.4 and React Native 0.88.2. The following local outputs are unsigned Hermes bundles. The checksums are specific to this export. A separately installed native development client is required.
 
-| Local artifact under artifacts/mobile-012/_expo/static/js | SHA-256 |
+| Local artifact under artifacts/mobile-016/_expo/static/js | SHA-256 |
 |---|---|
-| android/index-bea70bee529ab21bd108640234a62d3a.hbc | BC777D27C182420A497DC300392EB60FB4705B0879217AFDDB1A83AD48A32B00 |
-| ios/index-4e7408dad78ab33bf08baa55ba7f3ce9.hbc | E4EAE3AE9F7CA499D33C2946F0A91C984D72C1F18FAE08BC05EFF4877874CDED |
+| android/index-31361b41053a5c54efc942e430aeb6d7.hbc | 784293FC6EC4DF0328D8A496118291BE49C05CA08E4A4E82574A07C93CA4245E |
+| ios/index-18f44b0661e8e3377fd02502f2fc83cb.hbc | 15894AB44459FD312AD721C6BDAB45140E4186C702C8FB97F1659CA20B153207 |
 
 The production dependency audit found no advisories for the tested web and mobile lockfiles after pinning gRPC and minimatch. Recheck with `npm audit --omit=dev --package-lock-only` in each application. Review the pins on SDK upgrades.
 

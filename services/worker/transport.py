@@ -42,8 +42,9 @@ def routine_send(installation, kind, identity, app):
     data = payload(kind, identity)
     if not installation.active or not installation.routine or not installation.token:
         raise ValueError("No opt-in")
-    if os.getenv("RESQ_ROUTINE_TEST_HANDLE") != installation.handle or os.getenv(
-        "RESQ_HOSTED"
+    if (
+        os.getenv("RESQ_ROUTINE_TEST_HANDLE") != installation.handle
+        or os.getenv("RESQ_HOSTED", "0") != "0"
     ):
         raise PermissionError("No authorized installation")
     from firebase_admin import messaging

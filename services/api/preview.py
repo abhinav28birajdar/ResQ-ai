@@ -16,6 +16,7 @@ from sqlalchemy.engine import URL, Engine
 from sqlalchemy.pool import NullPool
 
 from . import database
+from .common import digest
 
 ENABLED = database.settings.hosted
 if ENABLED and (not database.SQLITE or os.getenv("RESQ_DATABASE_URL")):
@@ -37,6 +38,9 @@ class Exercise:
 
 
 active: dict[str, Exercise] = {}
+# Retain just the keyed digest for one idle window. Late requests from the
+# previous browser session must not provision a new drill or enqueue more work.
+retired: dict[str, float] = {}
 
 
 def provision(identifier):
@@ -65,12 +69,58 @@ def provision(identifier):
     return Exercise(db, path, time.monotonic())
 
 
+def discard(name, entry):
+    """Called with LOCK held and no readers or workers using the database."""
+    entry.db.dispose()
+    try:
+        entry.file.unlink(missing_ok=True)
+    except OSError:
+        # A transient file lock must not stop the worker or restore access.
+        retired.setdefault(name, time.monotonic() + IDLE)
+        entry.queued = False
+        logging.getLogger(__name__).warning("Exercise cleanup deferred")
+        return
+    del active[name]
+
+
 def expire():
+    now = time.monotonic()
     for name, entry in list(active.items()):
-        if not entry.users and time.monotonic() - entry.touched > IDLE:
-            entry.db.dispose()
-            entry.file.unlink(missing_ok=True)
-            del active[name]
+        if not entry.users and (name in retired or now - entry.touched > IDLE):
+            discard(name, entry)
+    # Insertion order is expiry order. The API rate limit bounds this queue.
+    while retired:
+        name = next(iter(retired))
+        if retired[name] > now:
+            break
+        del retired[name]
+        if name in active:
+            retired[name] = now + IDLE
+
+
+def reset(token):
+    if not token:
+        return
+    name = digest(token)
+    with LOCK:
+        retired.setdefault(name, time.monotonic() + IDLE)
+        entry = active.get(name)
+        if entry:
+            entry.queued = False
+            if not entry.users:
+                discard(name, entry)
+
+
+def release(name, entry, *, write=False, more=False):
+    with LOCK:
+        entry.users -= 1
+        if name in retired:
+            if not entry.users:
+                discard(name, entry)
+            return
+        if write:
+            entry.touched = time.monotonic()
+        entry.queued |= write or more
 
 
 @contextmanager
@@ -80,7 +130,9 @@ def browser_database(identifier, write):
         raise HTTPException(428, "Open the exercise in a browser with cookies enabled.")
     with LOCK:
         expire()
-        entry = active.get(identifier)
+        if identifier in retired and write:
+            raise HTTPException(409, "Exercise reset. Reload to start again.")
+        entry = None if identifier in retired else active.get(identifier)
         if entry is None and write:
             if len(active) >= LIMIT:
                 raise HTTPException(503, "Exercise capacity reached. Retry later.")
@@ -92,11 +144,7 @@ def browser_database(identifier, write):
         yield entry.db if entry else database.engine
     finally:
         if entry:
-            with LOCK:
-                entry.users -= 1
-                if write:
-                    entry.touched = time.monotonic()
-                    entry.queued = True
+            release(identifier, entry, write=write)
 
 
 def work(stop):
@@ -113,16 +161,17 @@ def work(stop):
         (database.DATA / "worker.heartbeat").write_text(now())
         with LOCK:
             expire()
-            batch = [item for item in active.values() if item.queued]
-        for item in batch:
+            batch = [(name, item) for name, item in active.items() if item.queued]
+        for name, item in batch:
             if stop.is_set():
                 return
             with LOCK:
-                if not item.queued or item not in active.values():
+                if not item.queued or active.get(name) is not item:
                     continue
                 item.users += 1
                 item.queued = False
             token = database.worker_engine.set(item.db)
+            more = False
             try:
                 more = run_one(sample)
             except Exception as exc:  # noqa: BLE001 - isolate failures across disposable sessions
@@ -132,6 +181,4 @@ def work(stop):
                 more = True
             finally:
                 database.worker_engine.reset(token)
-                with LOCK:
-                    item.users -= 1
-                    item.queued |= more
+                release(name, item, more=more)

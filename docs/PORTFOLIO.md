@@ -10,18 +10,44 @@ Run `.venv\Scripts\python.exe -m pytest tests/test_burst.py -q`. Inspect artifac
 
 | Measurement | Observed |
 |---|---:|
-| Wall time | 6.457 s |
-| Throughput | 15.49 records/s |
-| p50 | 6,023 ms |
-| p95 and p99 | 6,157 ms |
-| Combined worker CPU | 3.95 s |
-| Highest worker peak working set | 87,429,120 bytes |
+| Wall time | 6.463 s |
+| Throughput | 15.47 records/s |
+| p50 | 6,097 ms |
+| p95 and p99 | 6,191 ms |
+| Combined worker CPU | 3.81 s |
+| Highest worker peak working set | 87,314,432 bytes |
 | Pending before restart / after recovery | 70 / 0 |
 | Duplicate / wrong district | 0 / 0 |
+
+In a separate run on database revision 008 the same two-district benchmark completed in 5.584 seconds at 17.91 records/s, with p50 5,229 ms and p95 and p99 5,313 ms. The two processes used 3.47 CPU seconds with a peak working set of 86,962,176 bytes. The 70 pending entries drained with zero duplicates and zero misroutes. The three-district targeting exercise below uses separate data.
 
 A separate repeat with other local builds running took 9.263 s at 10.80 records/s. The second p50 was 8,830 ms and p95 and p99 were 8,973 ms. No duplicate or wrong-region delivery was observed in either run. Keep the workload and process-start overhead in mind when comparing these figures.
 
 Local infrastructure charges for this run were zero. Device electricity, labor, external connectivity and future cloud services are excluded. Cold interpreter startup dominates a short run. This sample cannot establish production throughput.
+
+## Three-district receipt check
+
+Run `.venv\Scripts\python.exe scripts/travel_check.py` after setup. The script uses temporary local sign-ins, synthetic locations and the in-app delivery worker. Inspect `artifacts/delivery-evidence.json` for receipt revisions and matching reasons. The exercise polygon is fictional.
+
+| Account | Before entry | After two position updates | After departure and correction |
+|---|---|---|---|
+| Nagpur resident with overlapping home and farm | 1 | 1 | 2, 1 |
+| Mumbai visitor in Nagpur | None | 1 | 1 |
+| Pune account outside the polygon | None | None | None |
+
+Replaying either bulletin or repeating the position update created no duplicate receipt. The Pune account received HTTP 403 when trying to mark the visitor's receipt as opened. Only the visitor could open it in this exercise.
+
+## High-flow lead times
+
+The historical test compares predicted river discharge exceedances with a high-flow threshold. Surat supplied 730 eligible validation dates. Pune supplied 731 held-out dates per lead. The sharp loss of accuracy at longer leads limits the value of a seven-day score. These are retrospective comparisons against modeled flow. They cannot establish whether a home flooded or support issuing a warning.
+
+| Lead | Pune F1 | False positives | Missed exceedances | Brier score |
+|---|---:|---:|---:|---:|
+| 1 day | 0.83495 | 9 | 8 | 0.023309 |
+| 3 days | 0.60784 | 20 | 20 | 0.048992 |
+| 7 days | 0.47619 | 29 | 26 | 0.063477 |
+
+After preparing the [river data](../ml/outlook/README.md), run `python -m ml.outlook.run --cached-horizons`. Inspect per-site results and calibration bins in `artifacts/research/horizons.json`.
 
 ## Three-minute demonstration
 

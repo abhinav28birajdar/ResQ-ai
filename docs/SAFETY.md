@@ -1,6 +1,6 @@
 # Public information and safe use
 
-This local web release is for supervised exercises in Pune and Mumbai. Nobody at an emergency service monitors its SOS inbox. Reports, assignments, supply commitments and drill alerts stay in the local installation. A server receipt confirms storage alone. The browser may show real public source observations alongside exercises. Read each event's publisher, area, timestamp and drill label.
+This local web release is for supervised exercises in Pune, Mumbai and Nagpur. Nobody at an emergency service monitors its SOS inbox. Reports, assignments, supply commitments and drill alerts stay in the local installation. A server receipt confirms storage alone. The browser may show real public source observations alongside exercises. Read each event's publisher, area, timestamp and drill label.
 
 ## Help in Maharashtra
 
@@ -24,7 +24,7 @@ Refresh intervals are server cache lifetimes. New information arrives when the o
 
 Weather, USGS and GDACS become stale after one hour of upstream timestamp lag or more than five minutes of future skew. All sources become stale if their cache expires and refresh fails. A failed refresh backs off for one minute. Cached observations older than 24 hours are excluded, as are point updates older than seven days. CAP expiry still applies to cached records. Set `RESQ_OFFLINE=1` to prevent backend feed requests and mark retained observations stale. This setting does not disable browser map requests. Explicitly check the operating system clock before interpreting freshness.
 
-Point distance is the great-circle estimate from central Pune or Mumbai. The local display bucket covers 100 km and the regional bucket extends to 1,500 km. Both can span several districts, states or countries. The response prioritizes fresh and closer buckets, keeps up to 24 global records per hazard and caps the list at 150. None of these display bounds describes affected populations. No model infers a safe area or evacuation direction.
+Point distance is the great-circle estimate from the selected city centre in Pune, Mumbai or Nagpur. The local display bucket covers 100 km and the regional bucket extends to 1,500 km. Both can span several districts, states or countries. The response prioritizes fresh and closer buckets, keeps up to 24 global records per hazard and caps the list at 150. None of these display bounds describes affected populations. No model infers a safe area or evacuation direction.
 
 ## Guidance library
 
@@ -33,6 +33,8 @@ The [Maharashtra SDMA guidance index](https://sdma.maharashtra.gov.in/en/dos-and
 The local version is `2026.12.1`. The source review date is 2026-12-19 UTC. The project review deadline, 2027-06-19 UTC, is a local expiry choice. Replace cards only after checking publisher, jurisdiction, content, translation and conflicts. Increment the version, update review dates in `services/intelligence/guidance.py`, and rerun T08 when a card changes. Topic ambiguity, unsupported queries, overlapping versions and expired cards trigger an abstention. Search retrieves general safety cards. It cannot answer every phrasing or question about a hazard. Contact numbers and hospital entries have separate provenance and should be independently rechecked during every library review.
 
 ## Facility directory and mapping
+
+On 21 December 2026 we checked the [Nagpur district hospital directory](https://nagpur.gov.in/public-utility-category/hospitals/) for the three Nagpur campus names, addresses and approximate locations linked from Directions. The city centre for weather and distance calculations comes from the [Nagpur District Environment Plan](https://www.mpcb.gov.in/sites/default/files/environmentactionplan/Nagpur23062021.pdf#page=3). A reference point does not establish an official warning boundary.
 
 The [Pune district directory](https://pune.gov.in/en/public-utility-category/hospitals/) and [Mumbai City Collectorate directory](https://mumbaicity.gov.in/en/public-utility-category/hospitals/) support the hospital names and abbreviated addresses. Bed counts, opening hours, treatment capabilities, emergency access and travel times are unknown. Drill shelters belong to a separate dataset. Do not assume a listed hospital provides shelter. Aundh Government Hospital is deliberately list-only because an unambiguous location was unavailable.
 

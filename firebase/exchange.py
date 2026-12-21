@@ -72,10 +72,41 @@ def main():
             assert result.json()["user"]["role"] == "citizen"
             assert client.get("/api/v1/admin").status_code == 403
             assert client.get("/api/v1/reports").status_code == 200
+            cloud = "/api/v1/auth/cloud"
+            prefs = {"language": "mr", "largeText": True, "contrast": True}
+            body = {"preferences": prefs, "consent": True}
+            assert client.get(cloud).json() == {"preferences": None, "inbox": None}
+            assert (
+                client.post(
+                    cloud + "/preferences", json={**body, "consent": False}
+                ).status_code
+                == 422
+            )
+            assert (
+                client.post(
+                    cloud + "/preferences", json={**body, "uid": "other"}
+                ).status_code
+                == 422
+            )
+            assert client.post(cloud + "/preferences", json=body).json() == prefs
+            assert (
+                client.post(cloud + "/inbox", json={"consent": False}).status_code
+                == 422
+            )
+            assert client.post(cloud + "/inbox", json={"consent": True}).json() == {
+                "items": []
+            }
+            assert client.get(cloud).json() == {
+                "preferences": prefs,
+                "inbox": {"items": []},
+            }
+            assert client.delete(cloud).json() == {"cleared": True}
+            assert client.get(cloud).json() == {"preferences": None, "inbox": None}
             access = (
                 firestore.client(app=directory).collection("access").document(user.uid)
             )
             access.update({"enabled": False})
+            assert client.get(cloud).status_code == 401
             assert client.get("/api/v1/reports").status_code == 401
             assert exchange(token).status_code == 403
             access.update(

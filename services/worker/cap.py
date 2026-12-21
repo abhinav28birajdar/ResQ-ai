@@ -11,6 +11,7 @@ from services.api.common import digest
 from services.api.database import iso
 from services.api.delivery import geometry, ingest
 from services.api.schema_v3 import Bulletin
+from services.regions import REGIONS
 
 NS = "{urn:oasis:names:tc:emergency:cap:1.2}"
 
@@ -70,7 +71,7 @@ def parse(raw, issuer, region, at):
             if any(not (15 <= y <= 23 and 70 <= x <= 82) for y, x in pairs):
                 raise ValueError("Coordinates outside supported exercise area")
             polygons.append(geometry(mapping(Polygon([(x, y) for y, x in pairs]))))
-    if region not in {"Pune", "Mumbai"} or not info.findall(NS + "area"):
+    if region not in REGIONS or not info.findall(NS + "area"):
         raise ValueError("Missing explicit district")
     origin = identifier
     if kind != "Alert":

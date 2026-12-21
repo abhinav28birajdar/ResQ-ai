@@ -112,6 +112,8 @@ def test_t06_t07_t17_dataset_to_export():
                 and src.nodata == 255
             )
             assert src.shape == s.mask.shape
+            expected = rasterio.warp.transform_bounds(src.crs, "EPSG:4326", *src.bounds)
+            assert s.info["output_bounds"] == pytest.approx(expected, abs=1e-9)
             assert np.array_equal(src.read(1) == 255, s.mask == 255)
         assert np.array_equal(truth.read(1), s.mask)
         assert {0, 1, 254, 255}.issubset(np.unique(s.mask))

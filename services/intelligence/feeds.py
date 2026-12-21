@@ -16,12 +16,13 @@ from xml.etree import ElementTree
 
 import httpx
 
+from services.regions import CENTRES
+
 from .analysis import distance_km
 from .guidance import INDEX
 
 LOG = logging.getLogger(__name__)
 IST = timezone(timedelta(hours=5, minutes=30))
-CENTRES = {"Pune": (18.5204, 73.8567), "Mumbai": (19.076, 72.8777)}
 FORECAST = "https://api.open-meteo.com/v1/forecast?"
 SACHET = "https://sachet.ndma.gov.in/cap_public_website/"
 CAP_FILE = SACHET + "FetchXMLFile?identifier="

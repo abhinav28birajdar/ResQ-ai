@@ -515,7 +515,7 @@ export function Alerts({ compact = false }: { compact?: boolean }) {
   );
 }
 export function Hero() {
-  const { t, go, sos } = useApp();
+  const { t, go, sos, scope } = useApp();
   return (
     <div className="hero-copy">
       <RegionButton />
@@ -533,7 +533,9 @@ export function Hero() {
       <div className="hero-actions">
         <button className="btn danger" onClick={sos}>
           <Radio />
-          {t("Send SOS", "SOS भेजें", "SOS पाठवा")}
+          {scope.hosted
+            ? t("Try SOS drill", "SOS अभ्यास", "SOS सराव")
+            : t("Send SOS", "SOS भेजें", "SOS पाठवा")}
         </button>
         <button className="btn primary" onClick={() => go("map")}>
           <MapIcon />

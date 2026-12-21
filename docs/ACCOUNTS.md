@@ -1,6 +1,6 @@
 # Exercise accounts
 
-Use fictional names and distinct example.org addresses. Select Pune or Mumbai before registration. The chosen district controls staff access. Changing the public weather area does not transfer a staff membership.
+Use fictional names and distinct example.org addresses. Select Pune, Mumbai or Nagpur before registration. The chosen district controls staff access. Changing the public weather area does not transfer a staff membership.
 
 1. Choose **More → Account → Create account**. Enter a name, email and a unique local password of at least 12 characters. Open the matching verification file in the private data directory under mail. Copy the code into the app's verification form. Codes expire after 15 minutes and work once. A password recovery request writes a reset code to the same directory. Never share these values.
 2. Sign in. Residents can open a drill SOS, the district inbox or Water. For separate sessions use distinct browser profiles. Sign-out removes the local queue, so review pending changes first. Sign out on shared devices. Emergency contacts and public information remain accessible without signing in.

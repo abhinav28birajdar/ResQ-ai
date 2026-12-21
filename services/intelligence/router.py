@@ -4,10 +4,11 @@ from typing import Literal
 
 from fastapi import APIRouter, Query
 
+from services.regions import Region
+
 from .guidance import contacts, facilities, retrieve
 
 router = APIRouter(tags=["public"])
-Region = Literal["Pune", "Mumbai"]
 Language = Literal["en", "hi", "mr"]
 
 

@@ -30,6 +30,101 @@ type Run = {
 };
 
 const path = "/research-data/outlook.json";
+function Horizons() {
+  type Row = {
+    site: string;
+    split: string;
+    lead_days: number;
+    metrics: Metrics & { fp: number; fn: number; n: number };
+  };
+  const [rows, set] = useState<Row[] | null>();
+  useEffect(() => {
+    const c = new AbortController();
+    fetch("/research-data/horizons.json", {
+      signal: c.signal,
+      cache: "no-store",
+    })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const data = await r.json();
+        if (
+          !Array.isArray(data.rows) ||
+          !data.rows.every(
+            (v: Row) =>
+              v.metrics &&
+              [
+                v.lead_days,
+                v.metrics.f1,
+                v.metrics.fp,
+                v.metrics.fn,
+                v.metrics.brier,
+                v.metrics.n,
+              ].every(Number.isFinite),
+          )
+        )
+          throw Error();
+        set(data.rows);
+      })
+      .catch(() => {
+        if (!c.signal.aborted) set(null);
+      });
+    return () => c.abort();
+  }, []);
+  if (!rows)
+    return (
+      <small>
+        {rows === null
+          ? "Lead-time comparison unavailable."
+          : "Loading lead times…"}
+      </small>
+    );
+  return (
+    <>
+      <h3>Historical forecast horizons</h3>
+      <p>
+        Each row uses only inputs available by the model cutoff. Actual warning
+        times are unknown.
+      </p>
+      <div className="rs-scroll">
+        <table aria-label="Lead-time comparison">
+          <thead>
+            <tr>
+              {[
+                "Site",
+                "Lead",
+                "Days scored",
+                "False alarms",
+                "Misses",
+                "F1",
+                "Brier ↓",
+              ].map((v) => (
+                <th key={v}>{v}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.site + r.lead_days}>
+                <th>
+                  {r.site} · {r.split}
+                </th>
+                <td>{r.lead_days} d</td>
+                <td>{r.metrics.n}</td>
+                <td>{r.metrics.fp}</td>
+                <td>{r.metrics.fn}</td>
+                <td>{r.metrics.f1.toFixed(3)}</td>
+                <td>{r.metrics.brier.toFixed(4)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <a download href="/research-data/horizons.json">
+        Download metrics and calibration bins
+      </a>
+    </>
+  );
+}
 function Results({ run }: { run: Run }) {
   const site = run.sites.find((s) => s.split === "test")!;
   const models: [string, Metrics][] = [
@@ -255,7 +350,10 @@ export default function Outlook() {
             )}
           </>
         ) : (
-          <Results run={run} />
+          <>
+            <Results run={run} />
+            <Horizons />
+          </>
         )}
       </section>
     </div>

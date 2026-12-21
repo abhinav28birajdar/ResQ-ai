@@ -12,6 +12,7 @@ from threadpoolctl import threadpool_limits
 
 from ml.acquire import DATA, OUT, download, now, save
 from ml.outlook.run import scores
+from ml.publishing import publication
 
 FILE = DATA / "impacts" / "India_Flood_Inventory_v3.csv"
 URL = (
@@ -164,9 +165,9 @@ def evaluate():
 
 
 if __name__ == "__main__":
-    with threadpool_limits(limits=2):
+    with publication(OUT / "impacts.json"), threadpool_limits(limits=2):
         report = evaluate()
-    save(OUT / "impacts.json", report)
+        save(OUT / "impacts.json", report)
     print(report["splits"], report["omitted"])
     print("Historical prevalence", report["baseline"])
     print("Boosted", report["test"])

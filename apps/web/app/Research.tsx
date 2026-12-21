@@ -32,6 +32,7 @@ type Scene = {
   width: number;
   height: number;
   bounds: number[];
+  output_bounds?: number[];
   grid_m: number;
   valid: number;
   water: number;
@@ -120,7 +121,7 @@ function Maps({ scene, run }: { scene: Scene; run: Run }) {
   const [layer, select] = useState<Layer>("prediction");
   const [failed, error] = useState(false);
   const [zoom, setZoom] = useState(1);
-  const [west, south, east, north] = scene.bounds;
+  const [west, south, east, north] = scene.output_bounds ?? scene.bounds;
   const geo = layer !== "optical" && layer !== "errors";
   return (
     <section className="panel stack">
@@ -212,11 +213,18 @@ function Maps({ scene, run }: { scene: Scene; run: Run }) {
       <div className="between">
         <small>
           {scene.crs} · {scene.width} × {scene.height} pixels ·{" "}
-          {west.toFixed(3)}° to {east.toFixed(3)}° E ·{" "}
-          {Math.abs(north).toFixed(3)}° to {Math.abs(south).toFixed(3)}° S
+          {scene.output_bounds ? "Output grid" : "Source extent"} ·{" "}
+          {west.toFixed(5)}° to {east.toFixed(5)}° E ·{" "}
+          {Math.abs(north).toFixed(5)}° to {Math.abs(south).toFixed(5)}° S
         </small>
         {geo && (
-          <a download className="btn" href={path + layer + ".tif"}>
+          <a
+            download
+            className="btn"
+            href={
+              path + layer + ".tif?run=" + encodeURIComponent(run.timestamp)
+            }
+          >
             <Download size={16} /> GeoTIFF
           </a>
         )}

@@ -12,7 +12,9 @@ from threadpoolctl import threadpool_limits
 
 from ml.acquire import OUT, load, now, save, sha
 
-from .acquire import ROOT, SITES, acquire
+from ml.publishing import publication
+
+from .acquire import ROOT, SITES, acquire, validate_series
 
 WINDOW = {"train": (2018, 2020), "validation": (2021, 2022), "test": (2023, 2024)}
 LABELS = [
@@ -38,7 +40,10 @@ CONFIG = {
 }
 
 
-def features(q, rain, index, scale, day, elevation, lat, lon):
+def features(q, rain, index, scale, day, elevation, lat, lon, lead=1):
+    if lead not in (1, 3, 7) or index < lead + 6:
+        raise ValueError("Invalid lead or insufficient history")
+    index -= lead - 1
     last = q[index - 1]
     angle = 2 * np.pi * day / 365.25
     return [
@@ -55,17 +60,25 @@ def features(q, rain, index, scale, day, elevation, lat, lon):
     ]
 
 
-def dataset():
+def dataset(lead=1):
     groups = {k: [] for k in WINDOW}
     manifest = []
     for name, (lat, lon, role) in SITES.items():
         site = ROOT / name
         meta = load(site / "sources.json")
+        if (
+            meta["site"] != name
+            or meta["split"] != role
+            or set(meta["sources"]) != {"flow", "rain"}
+        ):
+            raise ValueError("Source metadata mismatch")
         for field, info in meta["sources"].items():
             if sha(site / (field + ".json")) != info["sha256"]:
                 raise ValueError("Source checksum changed")
         flow = load(site / "flow.json")
         weather = load(site / "rain.json")
+        validate_series(flow, "flow")
+        validate_series(weather, "rain")
         dates = flow["daily"]["time"]
         if dates != weather["daily"]["time"] or not np.all(
             np.diff(np.array(dates, dtype="datetime64[D]")).astype(int) == 1
@@ -73,6 +86,13 @@ def dataset():
             raise ValueError("Weather and river series are not aligned")
         q = np.asarray(flow["daily"]["river_discharge"], float)
         rain = np.asarray(weather["daily"]["precipitation_sum"], float)
+        if (
+            np.any(q < 0)
+            or np.any(rain < 0)
+            or np.isinf(q).any()
+            or np.isinf(rain).any()
+        ):
+            raise ValueError("Invalid discharge or rainfall")
         if len(q) != len(dates) or len(rain) != len(dates):
             raise ValueError("Truncated record")
         dates = [date.fromisoformat(s) for s in dates]
@@ -96,6 +116,7 @@ def dataset():
                 weather["elevation"],
                 lat,
                 lon,
+                lead,
             )
             if np.all(np.isfinite([q[index], *vector])):
                 records.append((vector, int(q[index] > scale), d.isoformat()))
@@ -106,6 +127,7 @@ def dataset():
             first=records[0][2],
             last=records[-1][2],
             scored=len(records),
+            eligible=sum(first <= d.year <= last for d in dates),
             positive=sum(v[1] for v in records),
             reference_m3s=round(scale, 3),
             flow_point=[flow["latitude"], flow["longitude"]],
@@ -136,9 +158,39 @@ def scores(y, p, cut):
     }
 
 
-def compute():
+def diagnostics(y, p, cut):
+    called = p >= cut
+    parts = np.minimum((p * 10).astype(int), 9)
+    bins = []
+    error = 0
+    for index in range(10):
+        mask = parts == index
+        if mask.any():
+            mean, rate = float(p[mask].mean()), float(y[mask].mean())
+            count = int(mask.sum())
+            error += count * abs(mean - rate)
+            bins.append(
+                {
+                    "index": index,
+                    "count": count,
+                    "score": round(mean, 6),
+                    "rate": round(rate, 6),
+                }
+            )
+    return {
+        **scores(y, p, cut),
+        "n": len(y),
+        "tp": int((called & (y == 1)).sum()),
+        "fp": int((called & (y == 0)).sum()),
+        "fn": int((~called & (y == 1)).sum()),
+        "bins": bins,
+        "ece": round(error / len(y), 6),
+    }
+
+
+def compute(lead=1):
     started = perf_counter()
-    groups, manifest = dataset()
+    groups, manifest = dataset(lead)
     x, y, _ = groups["train"]
     xv, yv, _ = groups["validation"]
     xt, yt, dates = groups["test"]
@@ -152,15 +204,16 @@ def compute():
     )
     return {
         "status": "ok",
-        "version": "p95-day-1",
+        "version": f"p95-day-{lead}",
+        "lead_days": lead,
         "timestamp": now(),
         "sklearn": sklearn.__version__,
         "seconds": round(perf_counter() - started, 3),
         "configuration": CONFIG,
         "sites": manifest,
-        "test": scores(yt, pred, cut),
-        "validation": scores(yv, pv, cut),
-        "persistence": scores(yt, baseline, 0.5),
+        "test": diagnostics(yt, pred, cut),
+        "validation": diagnostics(yv, pv, cut),
+        "persistence": diagnostics(yt, baseline, 0.5),
         "importance": dict(
             zip(LABELS, attribution.importances_mean.round(6).tolist(), strict=True)
         ),
@@ -171,11 +224,64 @@ def compute():
     }
 
 
+def horizons(output):
+    """Publish diagnostic comparisons separately from the one-day time series."""
+    runs = [output, compute(3), compute(7)]
+    rows = []
+    for run in runs:
+        for role in ("validation", "test"):
+            site = next(s for s in run["sites"] if s["split"] == role)
+            rows.append(
+                {
+                    "site": site["site"],
+                    "split": role,
+                    "lead_days": run["lead_days"],
+                    "eligible": site["eligible"],
+                    "metrics": run[role],
+                    "persistence": run["persistence"] if role == "test" else None,
+                }
+            )
+    return {
+        "version": "p95-leads-1",
+        "status": "ok",
+        "timestamp": now(),
+        "rows": rows,
+        "configuration": CONFIG,
+        "sklearn": sklearn.__version__,
+        "sites": output["sites"],
+        "units": {"rain": "mm", "flow": "m³/s", "lead": "UTC days"},
+        "target": "Daily simulated discharge above local 2014–17 P95",
+        "limitations": "Retrospective inputs. Actual issue times and operational lead times are unknown.",
+    }
+
+
 if __name__ == "__main__":
-    acquire()
-    with threadpool_limits(limits=2):
-        output = compute()
-    save(OUT / "outlook.json", output)
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--cached-horizons",
+        action="store_true",
+        help="Read only cached inputs and write only the horizon comparison",
+    )
+    args = parser.parse_args()
+    with threadpool_limits(limits=2), publication(OUT / "horizons.json"):
+        if args.cached_horizons:
+            output = compute()
+        else:
+            with publication(OUT / "outlook.json"):
+                acquire()
+                output = compute()
+                save(OUT / "outlook.json", output)
+        comparison = horizons(output)
+        save(OUT / "horizons.json", comparison)
+    for row in comparison["rows"]:
+        print(
+            row["site"],
+            row["lead_days"],
+            "days",
+            {k: v for k, v in row["metrics"].items() if k != "bins"},
+        )
     print(
         "Pune higher-flow days",
         output["sites"][-1]["positive"],

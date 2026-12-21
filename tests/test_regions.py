@@ -120,6 +120,63 @@ def test_T20_enter_leave(api):
     assert len(api("/regional")) == 2
 
 
+def test_T20_three_district_drill(api):
+    from test_operations import sos
+
+    from services.regions import CENTRES, REGIONS
+
+    assert tuple(CENTRES) == REGIONS
+    for region in REGIONS:
+        assert api("/facilities?region=" + region)[0]["location"].endswith(region)
+    at = now()
+    footprint = {
+        "type": "Polygon",
+        "coordinates": [[[79, 21], [79.2, 21], [79.2, 21.3], [79, 21.3], [79, 21]]],
+    }
+
+    def publish(revision):
+        with transaction(write=True, system=True) as db:
+            assert ingest(
+                db,
+                bulletin(
+                    revision,
+                    region="Nagpur",
+                    polygon=footprint,
+                    issued=at,
+                    onset=None,
+                    expires=plus(at, 600),
+                ),
+                at,
+            )
+            return process(db, now())
+
+    follow(api, "home")
+    assert publish(1) == 0
+    for _ in range(2):
+        api(
+            "/areas",
+            body={
+                "region": "Nagpur",
+                "tag": "current",
+                "lng": 79.0882,
+                "lat": 21.1458,
+                "consent": True,
+                "captured": now(),
+            },
+        )
+    with transaction(write=True, system=True) as db:
+        assert process(db, now()) == 1
+        assert process(db, now()) == 0
+    assert [b["reasons"] for b in api("/regional")] == [["current"]]
+    assert api("/regional", region="Mumbai") == []
+    api("/areas/current", method="DELETE")
+    assert publish(2) == 0
+    receipt = api("/reports", body=sos(lat=21.1458, lng=79.0882), region="Nagpur")
+    assert api("/reports", "operator", region="Nagpur")[0]["id"] == receipt["id"]
+    for region in ("Pune", "Mumbai"):
+        assert not api("/reports", "operator", region=region)
+
+
 def test_T21_clock(api):
     follow(api)
     with transaction(write=True) as db:
@@ -217,7 +274,13 @@ def test_T26_T27_balance(api, lang):
 def test_T27_single_reminder(api):
     from services.api.hub import upkeep
 
-    measurements = dict(area=100, rain=25, efficiency=0.8, capacity=3000, fill=1500)
+    measurements = {
+        "area": 100,
+        "rain": 25,
+        "efficiency": 0.8,
+        "capacity": 3000,
+        "fill": 1500,
+    }
     api(
         "/water/plans",
         body={

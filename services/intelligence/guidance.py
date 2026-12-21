@@ -342,6 +342,23 @@ HOSPITALS = {
             None,
         ),
     ],
+    "Nagpur": [
+        (
+            "gmch",
+            "Government Medical College and Hospital",
+            "Medical Square, Nagpur",
+            21.12600,
+            79.09700,
+        ),
+        ("daga", "Daga Memorial Hospital", "Gandhibagh, Nagpur", 21.15313, 79.10345),
+        (
+            "iggmc",
+            "Indira Gandhi Government Medical College and Hospital",
+            "Central Avenue Road, Nagpur",
+            21.15343,
+            79.09397,
+        ),
+    ],
     "Mumbai": [
         ("kem", "KEM Hospital", "Acharya Donde Marg, Parel, Mumbai", 19.0017, 72.8418),
         ("jj", "J J Hospital", "J J Marg, Nagpada, Mumbai", 18.96383, 72.83478),
@@ -357,7 +374,11 @@ HOSPITALS = {
 
 
 def facilities(region: str) -> list[dict]:
-    district = "pune" if region == "Pune" else "mumbaicity"
+    domain, publisher = {
+        "Pune": ("pune.gov.in/en", "District Pune"),
+        "Mumbai": ("mumbaicity.gov.in/en", "Mumbai City Collectorate"),
+        "Nagpur": ("nagpur.gov.in", "District Nagpur"),
+    }[region]
     return [
         {
             "id": code,
@@ -367,11 +388,9 @@ def facilities(region: str) -> list[dict]:
             "lng": lng,
             "kind": "hospital",
             "capacity": None,
-            "url": f"https://{district}.gov.in/en/public-utility-category/hospitals/",
-            "publisher": "District Pune"
-            if district == "pune"
-            else "Mumbai City Collectorate",
-            "reviewed_at": REVIEW,
+            "url": f"https://{domain}/public-utility-category/hospitals/",
+            "publisher": publisher,
+            "reviewed_at": "2026-12-21" if region == "Nagpur" else REVIEW,
         }
         for code, name, addr, lat, lng in HOSPITALS[region]
     ]

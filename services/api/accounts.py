@@ -156,7 +156,7 @@ def password(raw):
 
 def send(a, purpose):
     require(
-        database.LOCAL and not os.getenv("RESQ_HOSTED"),
+        database.LOCAL and not database.settings.hosted,
         "Local mailbox unavailable",
         503,
     )

@@ -10,6 +10,7 @@ import {
   type Region,
   type Scope,
 } from "./core";
+import { districts } from "./feed-types";
 import { clearDevice, pending } from "./offline";
 export type Identity = {
   user: null | { id: number; name: string; role: string; region: Region };
@@ -17,27 +18,169 @@ export type Identity = {
   hosted: boolean;
   firebase: boolean;
 };
-export async function leave(scope: Scope) {
+export async function leave(
+  scope: Scope,
+  destination: "home" | "account" = "home",
+) {
   await Promise.all(
-    (["Pune", "Mumbai"] as const).map((region) =>
-      clearDevice({ ...scope, region }),
-    ),
+    districts.map((region) => clearDevice({ ...scope, region })),
   );
-  for (const key of ["star", "places", "identity"])
+  for (const key of ["star", "places", "identity", "display"])
     localStorage.removeItem("resq:" + key);
-  location.replace(location.pathname);
+  history.replaceState(
+    null,
+    "",
+    location.pathname + (destination === "account" ? "#account" : ""),
+  );
   location.reload();
 }
+type DisplayPrefs = {
+  language: "en" | "hi" | "mr";
+  contrast: boolean;
+  largeText: boolean;
+};
+function CloudSettings() {
+  const { lang, t } = useApp();
+  const [loaded, load] = useState(false);
+  const { data, error } = useData<{
+    preferences?: DisplayPrefs;
+    inbox?: { items: { day: string; kind: string }[] };
+  }>(loaded ? "/auth/cloud" : null);
+  const { act, problem, busy } = useAction();
+  const [contrast, setContrast] = useState(
+    document.documentElement.classList.contains("high-contrast"),
+  );
+  const [largeText, setLarge] = useState(
+    document.documentElement.classList.contains("large-type"),
+  );
+  function apply(prefs: DisplayPrefs) {
+    save("lang", prefs.language);
+    save("display", { contrast: prefs.contrast, largeText: prefs.largeText });
+    location.reload();
+  }
+  return (
+    <section className="stack inset">
+      <h3>{t("Cloud preferences", "क्लाउड प्राथमिकताएँ", "क्लाउड प्राधान्ये")}</h3>
+      <small>
+        {t(
+          "Sync only when you choose. The inbox copy contains routine update types and dates only.",
+          "केवल आपकी अनुमति से। इनबॉक्स में सामान्य सूचना का प्रकार और तारीख ही सहेजे जाते हैं।",
+          "तुमच्या संमतीनेच. इनबॉक्समध्ये सामान्य सूचनांचे प्रकार आणि तारखाच साठतात.",
+        )}
+      </small>
+      <label>
+        <input
+          type="checkbox"
+          checked={contrast}
+          onChange={(e) => setContrast(e.target.checked)}
+        />{" "}
+        {t("High contrast", "उच्च कंट्रास्ट", "उच्च विरोधाभास")}
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={largeText}
+          onChange={(e) => setLarge(e.target.checked)}
+        />{" "}
+        {t("Larger text", "बड़ा पाठ", "मोठा मजकूर")}
+      </label>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        onClick={() =>
+          act(
+            "/auth/cloud/preferences",
+            {
+              preferences: { language: lang, contrast, largeText },
+              consent: true,
+            },
+            () => apply({ language: lang, contrast, largeText }),
+          )
+        }
+      >
+        {t(
+          "Save display and language to Firebase",
+          "भाषा और रूप सहेजें",
+          "भाषा व स्वरूप जतन करा",
+        )}
+      </button>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        onClick={() =>
+          act("/auth/cloud/inbox", { consent: true }, () => load(true))
+        }
+      >
+        {t(
+          "Copy routine inbox to Firebase",
+          "सामान्य इनबॉक्स की प्रति बनाएँ",
+          "सामान्य इनबॉक्सची प्रत ठेवा",
+        )}
+      </button>
+      {!loaded && (
+        <button type="button" className="btn" onClick={() => load(true)}>
+          {t("View saved data", "सहेजा डेटा देखें", "जतन केलेली माहिती पहा")}
+        </button>
+      )}
+      {problem || error}
+      {data?.preferences && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => apply(data.preferences!)}
+        >
+          {t("Restore display settings", "सेटिंग वापस लाएँ", "सेटिंग्ज पुनर्संचयित करा")}{" "}
+          · {data.preferences.language}
+        </button>
+      )}
+      {data?.inbox?.items.map((item) => (
+        <small key={item.day + item.kind}>
+          {item.day} · {item.kind.replaceAll("_", " ")}
+        </small>
+      ))}
+      {data && !data.inbox?.items.length && (
+        <small>
+          {t(
+            "No cloud inbox entries",
+            "क्लाउड इनबॉक्स खाली है",
+            "क्लाउड इनबॉक्स रिकामा आहे",
+          )}
+        </small>
+      )}
+      {data && (data.inbox || data.preferences) && (
+        <button
+          type="button"
+          disabled={busy}
+          className="btn"
+          onClick={() => {
+            if (
+              confirm(
+                t(
+                  "Delete both cloud copies?",
+                  "दोनों प्रतियाँ हटाएँ?",
+                  "दोन्ही प्रती काढायच्या?",
+                ),
+              )
+            )
+              void act("/auth/cloud", undefined, () => load(false), "DELETE");
+          }}
+        >
+          {t("Clear cloud copies", "प्रतियाँ हटाएँ", "प्रती काढा")}
+        </button>
+      )}
+    </section>
+  );
+}
 export function Account() {
-  const { scope, t, region, refresh, go, lang } = useApp();
+  const { scope, t, region, refresh, go } = useApp();
   const [provider, selectProvider] = useState(false);
   async function firebaseLogin(flow: string, email = "", password = "") {
     setBusy(true);
     try {
       setError(
-        await (
-          await import("./cloud")
-        ).federated(flow, email, password, scope, lang),
+        await (await import("./cloud")).federated(flow, email, password, scope),
       );
     } catch (e) {
       setError(describe(e));
@@ -130,7 +273,7 @@ export function Account() {
       if (path === "logout") {
         if (devices.data?.provider === "firebase")
           await (await import("./cloud")).disconnect().catch(() => {});
-        await leave(scope);
+        await leave(scope, "account");
       }
       setSecret(result.secret || "");
       refresh();
@@ -141,10 +284,13 @@ export function Account() {
   if (scope.hosted)
     return (
       <div className="panel stack">
-        <h2>Public exercise</h2>
+        <h2>{t("Public exercise", "सार्वजनिक अभ्यास", "सार्वजनिक सराव")}</h2>
         <p>
-          Temporary, synthetic data only. This demo sleeps and resets. No staff
-          access or external emergency delivery.
+          {t(
+            "This temporary demo uses fictional records. Staff access and emergency delivery are disabled.",
+            "इस अस्थायी अभ्यास में काल्पनिक रिकॉर्ड हैं। कर्मचारियों का प्रवेश और आपात सेवाओं को सूचना भेजना बंद है।",
+            "या तात्पुरत्या सरावात काल्पनिक नोंदी आहेत. कर्मचारी प्रवेश आणि आपत्कालीन सेवांना सूचना पाठवणे बंद आहे.",
+          )}
         </p>
         <button
           className="btn"
@@ -154,7 +300,7 @@ export function Account() {
               .catch((e) => setError(describe(e)))
           }
         >
-          Reset exercise
+          {t("Reset exercise", "अभ्यास रीसेट करें", "सराव पुन्हा सुरू करा")}
         </button>
         {error}
       </div>
@@ -199,6 +345,7 @@ export function Account() {
               )}
             </div>
           ))}
+          {devices.data?.provider === "firebase" && <CloudSettings />}
           {devices.data?.provider === "local" &&
             (!devices.data.enrolled ? (
               <>

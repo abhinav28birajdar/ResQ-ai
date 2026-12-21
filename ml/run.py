@@ -2,12 +2,14 @@
 
 import argparse
 import os
+from contextlib import nullcontext
 from time import perf_counter
 
 for name in ("MKL_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ[name] = "1"
 from .acquire import DATA, MORE, OUT, REVISION, SMALL, acquire, load, now, save, sha
 from .context import fetch_assets, fetch_environment
+from .publishing import publication
 
 RUNS = DATA.parent / "runs"
 
@@ -137,7 +139,9 @@ def main():
         return
     try:
         OUT.mkdir(parents=True, exist_ok=True)
-        execute(a)
+        publishing = a.action in ("train", "train-smoke", "evaluate")
+        with publication(OUT / "latest.json") if publishing else nullcontext():
+            execute(a)
     except Exception as e:
         if a.action in ("train", "train-smoke", "evaluate"):
             save(
