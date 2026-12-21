@@ -26,7 +26,8 @@ export type Source = {
 export type Weather = {
   time: string;
   temperature: number;
-  feels_like: number;
+  feels_like: number | null;
+  window?: "UTC";
   humidity: number;
   wind_kph: number;
   rain_mm: number;
@@ -34,10 +35,11 @@ export type Weather = {
   condition: string;
   is_day: boolean;
   hourly: Array<{
+    rain_mm?: number;
     time: string;
     temperature: number;
     code: number;
-    rain_chance: number;
+    rain_chance: number | null;
     condition: string;
   }>;
   daily: Array<{
@@ -46,7 +48,7 @@ export type Weather = {
     high: number;
     code: number;
     condition: string;
-    rain_chance: number;
+    rain_chance: number | null;
     rain_mm: number;
   }>;
   source: Source;

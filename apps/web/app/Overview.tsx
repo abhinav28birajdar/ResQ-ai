@@ -140,7 +140,11 @@ export function WeatherCard() {
               {w.source.status !== "fresh" || feedError
                 ? t("Cached", "सहेजा गया", "साठवलेले")
                 : t("Updated", "अपडेट", "अद्यतन")}{" "}
-              {stamp(w.time, lang, w.source.status === "fresh" && !feedError)}{" "}
+              {stamp(
+                w.source.observed_at || w.time,
+                lang,
+                w.source.status === "fresh" && !feedError,
+              )}{" "}
               IST
             </small>
           </div>
@@ -167,7 +171,7 @@ export function WeatherCard() {
         <Thermometer />
         <div>
           <small>{t("Feels like", "अनुभव", "जाणवते")}</small>
-          <b>{w ? Math.round(w.feels_like) + "°C" : "—"}</b>
+          <b>{w?.feels_like != null ? Math.round(w.feels_like) + "°C" : "—"}</b>
         </div>
       </div>
       <div className="measure">
@@ -209,7 +213,7 @@ export function Forecast() {
           <div className="panel stack">
             <div className="between">
               <h2>{t("Next 24 hours", "अगले 24 घंटे", "पुढील 24 तास")}</h2>
-              <External url={w.source.url}>Open-Meteo</External>
+              <External url={w.source.url}>{w.source.name}</External>
             </div>
             <div className="hourly">
               {w.hourly.map((h) => (
@@ -219,14 +223,31 @@ export function Forecast() {
                   <span>{h.condition}</span>
                   <small>
                     <Droplets />
-                    {h.rain_chance}%
+                    {h.rain_chance == null
+                      ? `${h.rain_mm} mm`
+                      : `${h.rain_chance}%`}
                   </small>
                 </div>
               ))}
             </div>
           </div>
           <div className="panel stack">
-            <h2>{t("7-day outlook", "7 दिन का पूर्वानुमान", "7 दिवसांचा अंदाज")}</h2>
+            {w.window === "UTC" ? (
+              <>
+                <h2>{t("Daily forecast", "दैनिक पूर्वानुमान", "दैनिक अंदाज")}</h2>
+                <small>
+                  {t(
+                    "24 hours from 05:30 IST. Rain totals and temperature ranges use six-hour intervals.",
+                    "सुबह 05:30 IST से 24 घंटे। वर्षा और तापमान छह घंटे के अंतराल से।",
+                    "पहाटे 05:30 IST पासून 24 तास. पाऊस आणि तापमान सहा तासांच्या अंतराने.",
+                  )}
+                </small>
+              </>
+            ) : (
+              <h2>
+                {t("7-day outlook", "7 दिन का पूर्वानुमान", "7 दिवसांचा अंदाज")}
+              </h2>
+            )}
             {w.daily.map((d) => (
               <div className="forecast-date" key={d.date}>
                 <b>
@@ -240,7 +261,8 @@ export function Forecast() {
                 <span>{d.condition}</span>
                 <small>
                   <CloudRain />
-                  {d.rain_chance}% · {d.rain_mm} mm
+                  {d.rain_chance != null && `${d.rain_chance}% · `}
+                  {d.rain_mm} mm
                 </small>
                 <span>
                   {Math.round(d.low)}° – {Math.round(d.high)}°

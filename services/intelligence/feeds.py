@@ -462,7 +462,9 @@ def load_cache(key):
         instant(record["fetched_at"])
         if record["observed_at"]:
             instant(record["observed_at"])
-        if not isinstance(record["data"], dict if key in CENTRES else list):
+        if not isinstance(
+            record["data"], dict if key in CENTRES or key.startswith("met-") else list
+        ):
             return
         _MEMORY[key] = record
         return record
@@ -556,6 +558,82 @@ async def cached(provider):
         return source, None
 
 
+async def secondary_forecast(region):
+    from . import met
+
+    key = "met-" + region
+    source = {
+        "name": met.NAME,
+        "url": met.PAGE,
+        "status": "unavailable",
+        "observed_at": None,
+        "fetched_at": None,
+    }
+    async with _LOCKS.setdefault(key, asyncio.Lock()):
+        record = load_cache(key)
+        now = utc()
+        try:
+            if (
+                record
+                and not -300
+                <= (now - instant(record["fetched_at"])).total_seconds()
+                <= 86400
+            ):
+                record = None
+            due = not record or now >= instant(record["expires"])
+            offline = os.getenv("RESQ_OFFLINE") == "1"
+            if due and not offline and now.timestamp() >= _RETRY.get(key, 0):
+                _RETRY[key] = now.timestamp() + 600
+                try:
+                    async with httpx.AsyncClient(timeout=5) as client:
+                        doc, headers = await asyncio.wait_for(
+                            met.download(client, CENTRES[region], record), timeout=6
+                        )
+                    expiry = (
+                        parsedate_to_datetime(headers["Expires"])
+                        if "Expires" in headers
+                        else now + timedelta(minutes=30)
+                    )
+                    _RETRY[key] = max(_RETRY[key], expiry.timestamp())
+                    if not doc.get("timeseries"):
+                        raise ValueError("Missing forecast")
+                    record = {
+                        "data": doc,
+                        "observed_at": iso(instant(doc["meta"]["updated_at"])),
+                        "modified": headers.get("Last-Modified")
+                        or (record or {}).get("modified"),
+                        "expires": iso(expiry),
+                        "fetched_at": iso(now),
+                    }
+                    save_cache(key, record)
+                    due = False
+                except (
+                    OSError,
+                    httpx.HTTPError,
+                    LookupError,
+                    ValueError,
+                    TypeError,
+                    AttributeError,
+                    OverflowError,
+                    RecursionError,
+                ) as e:
+                    LOG.warning("MET forecast refresh failed (%s)", type(e).__name__)
+            if record:
+                age = (now - instant(record["observed_at"])).total_seconds()
+                data = met.forecast(record["data"], now)
+                source.update(
+                    fetched_at=record["fetched_at"],
+                    observed_at=record["observed_at"],
+                    status="fresh"
+                    if not due and not offline and -300 <= age <= 21600
+                    else "stale",
+                )
+                return source, data
+        except (LookupError, ValueError, TypeError, AttributeError, OverflowError):
+            LOG.warning("Malformed or expired MET forecast")
+        return source, None
+
+
 def outlook(weather, region, i):
     # Forecast signal only. Never infer a flood, evacuation or official warning.
     for h in weather["hourly"][:12]:
@@ -566,7 +644,12 @@ def outlook(weather, region, i):
                 "id": f"forecast-{region}-{h['time']}-{h['code']}",
                 "hazard": "weather",
                 "title": f"{heading} · {h['condition']}",
-                "description": f"{h['temperature']} °C · {h['rain_chance']}%",
+                "description": f"{h['temperature']} °C · "
+                + (
+                    f"{h['rain_chance']}%"
+                    if h["rain_chance"] is not None
+                    else f"{h['rain_mm']} mm"
+                ),
                 "place": region,
                 "time": h["time"],
                 "updated_at": weather["time"],
@@ -576,7 +659,7 @@ def outlook(weather, region, i):
                 "scope": "local",
                 "severity": "info",
                 "url": weather["source"]["url"],
-                "source": WEATHER,
+                "source": weather["source"].get("name", WEATHER),
                 "stale": False,
             }
 
@@ -590,10 +673,15 @@ async def latest(region, language):
     cap = {}
     for source, data in await asyncio.gather(*(cached(p) for p in providers(region))):
         sources.append(source)
+        if source["name"] == WEATHER and source["status"] != "fresh":
+            alternative, backup = await secondary_forecast(region)
+            sources.append(alternative)
+            if backup and (not data or alternative["status"] == "fresh"):
+                source, data = alternative, backup
         if not data:
             continue
         stale = source["status"] != "fresh"
-        if source["name"] == WEATHER:
+        if source["name"] in {WEATHER, "MET Norway"}:
             weather = data
             weather["source"] = source
             for row in [weather, *weather["hourly"], *weather["daily"]]:

@@ -4,6 +4,8 @@ The portable launcher runs the exercise on a local computer. See the [current ve
 
 ## Render preview
 
+The [public drill](https://resq-ai-drill.onrender.com/) passed HTTPS verification on 21 December 2026 at commit `7a9a3bc`. Confirm its [deployment metadata](https://resq-ai-drill.onrender.com/api/v1/deployment) before running a revision-specific exercise. To verify from a checkout at that revision run `.venv\Scripts\python.exe scripts/preview_check.py https://resq-ai-drill.onrender.com`. The test uses synthetic data only. The first deployment had failed at Node startup. Installing the runtime libraries and checking the exact Docker image under the memory limit resolved it.
+
 The reviewed single-service configuration can also be applied in **New → Web Service → Public Git Repository**. Match the repository, master, Docker runtime, root context, ./infra/render.Dockerfile and /api/v1/ready. Select **Free** explicitly and verify a $0 monthly estimate. Disable Auto-Deploy. The image and its launcher set the isolated demo mode. Never connect an existing database or provide private credentials. The Render image CI job runs the production container with a 512 MB memory cap and checks the UI, revision, worker and database before manual deployment.
 
 [Render dashboard](https://dashboard.render.com/) → New Blueprint → connect the reviewed master revision of this repository and inspect [render.yaml](../render.yaml). Confirm a dedicated workspace, a free web service, no payment and no unrelated resource changes. The Docker build uses Node and Python, launches a private FastAPI on loopback and exposes only Next on the assigned port. Automatic deployment is disabled. Apply only reviewed commits. Use an isolated service name if there is any conflict.
@@ -53,6 +55,8 @@ Use npx expo export --platform all --output-dir ../../artifacts/mobile to bundle
 
 The x86_64 development client at `artifacts/ResQ-drill-x86_64-debug.apk` is signed with an Android debug key. Its SHA-256 is `3DB7AC987E265DB3AF609D56A588FBACBA225DD912C84D42C9FC99070100820D`. It needs Metro and permits local HTTP. Keep it off production phones. The first local build failed at startup because Firebase initialized without a configured app. The self-hosted build now excludes those native modules on both platforms. Switching to a configured cloud app requires a fresh native build.
 
+The separate local `artifacts/ResQ-firebase-x86_64-debug.apk` contains the registered Android client configuration. SHA-256 is `5795A38F7795B9735B2564B2805FAA3F9CC7BDEACE3262DEA9B7358D50F409FA`. Gradle assembled the x86_64 debug build. Android SDK tools verified its v2 signature, package `org.resqai.drill` and disabled Firebase messaging auto-initialization. It uses the same package ID as the self-hosted drill. Keep it private and use a separate test environment with Metro. Live Firebase login and receipt on a test device remain unverified.
+
 Use a dedicated, disposable Android API 35 x86_64 emulator named ResQ_API35 on port 5588. Install this client with `adb -s emulator-5588 install -r artifacts/ResQ-drill-x86_64-debug.apk`. Keep the same ADB server selected in both terminals. From apps/mobile in PowerShell, start the test packager with the following settings.
 
 ```powershell
@@ -74,10 +78,10 @@ The Android 15 drill stopped the test API, queued a synthetic report, force-stop
 
 Version 1.0.0, Expo 58.1.4 and React Native 0.88.2. The following local outputs are unsigned Hermes bundles. The checksums are specific to this export. A separately installed native development client is required.
 
-| Local artifact under artifacts/mobile-016/_expo/static/js | SHA-256 |
+| Local artifact under artifacts/mobile-025/_expo/static/js | SHA-256 |
 |---|---|
-| android/index-31361b41053a5c54efc942e430aeb6d7.hbc | 784293FC6EC4DF0328D8A496118291BE49C05CA08E4A4E82574A07C93CA4245E |
-| ios/index-18f44b0661e8e3377fd02502f2fc83cb.hbc | 15894AB44459FD312AD721C6BDAB45140E4186C702C8FB97F1659CA20B153207 |
+| android/index-e63908f71c7b1187cad92c0c260ccf48.hbc | B850652D94E5A0A692F84845604D8FE16DDDA061B0891A5DBF17D08DDD75A355 |
+| ios/index-0579c335f51cfc9b52a9ebe59d35a4f1.hbc | F2FDBD44BA6D79EEB41E0E8022F52312199A67EB2A5E4A9745C07BAC50717EB3 |
 
 The production dependency audit found no advisories for the tested web and mobile lockfiles after pinning gRPC and minimatch. Recheck with `npm audit --omit=dev --package-lock-only` in each application. Review the pins on SDK upgrades.
 

@@ -1,6 +1,8 @@
 """Disposable hosted profile isolated even across concurrent browser sessions."""
 
-import os, subprocess, sys
+import os
+import subprocess
+import sys
 
 
 def test_T30_demo_boundaries(tmp_path):
@@ -20,6 +22,9 @@ with TestClient(app,base_url="https://testserver") as c:
     assert call("/deployment")["demo"]
     assert call("/workspace")["role"]=="citizen"
     call("/admin",code=403)
+    call("/neighbors",code=404)
+    call("/neighbors/pair/invite",{},403)
+    call("/neighbors/list",{},403)
     call("/auth/register",{},403)
     call("/reports",{"description":"blocked"},403)
     assert call("/demo/report",{"description":"ignored"})["status"]=="acknowledged"

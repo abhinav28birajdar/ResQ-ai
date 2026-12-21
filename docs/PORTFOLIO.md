@@ -10,12 +10,12 @@ Run `.venv\Scripts\python.exe -m pytest tests/test_burst.py -q`. Inspect artifac
 
 | Measurement | Observed |
 |---|---:|
-| Wall time | 6.463 s |
-| Throughput | 15.47 records/s |
-| p50 | 6,097 ms |
-| p95 and p99 | 6,191 ms |
-| Combined worker CPU | 3.81 s |
-| Highest worker peak working set | 87,314,432 bytes |
+| Wall time | 5.030 s |
+| Throughput | 19.88 records/s |
+| p50 | 4,688 ms |
+| p95 and p99 | 4,779 ms |
+| Combined worker CPU | 3.31 s |
+| Highest worker peak working set | 87,117,824 bytes |
 | Pending before restart / after recovery | 70 / 0 |
 | Duplicate / wrong district | 0 / 0 |
 

@@ -103,6 +103,92 @@ async function start(role) {
   );
   return local;
 }
+test("T25 a private draft stays local until confirmation and queues with its destination", async () => {
+  const local = await start("citizen");
+  await tap("District help");
+  await tap("District unknown");
+  await fireEvent.changeText(
+    await screen.findByLabelText("Private draft"),
+    "Collect rainwater",
+  );
+  expect(await screen.findByText("Overflow 500 L")).toBeTruthy();
+  await tap("Review before sharing");
+  expect(await screen.findByText(/An administrator must find/)).toBeTruthy();
+  expect(local.read().jobs).toHaveLength(0);
+  expect(
+    global.fetch.mock.calls.filter(
+      ([url, opt]) => url.endsWith("/threads") && opt.method === "POST",
+    ),
+  ).toHaveLength(0);
+  await tap("Edit draft");
+  await fireEvent.changeText(
+    await screen.findByLabelText("Private draft"),
+    "Please check the exercise tank",
+  );
+  await tap("Review before sharing");
+  await tap("Confirm and send");
+  await waitFor(() => expect(local.read().jobs[0]?.tries).toBe(1));
+  expect(local.read().jobs[0]).toMatchObject({
+    path: "/threads",
+    payload: {
+      text: "Please check the exercise tank",
+      language: "en",
+      category: "message",
+      region: "unmapped",
+      confirmed: true,
+    },
+  });
+  expect(
+    await screen.findByText("District message saved on device"),
+  ).toBeTruthy();
+});
+
+test("T25 a resident can read a team reply and queue a follow-up on the same thread", async () => {
+  const local = await start("citizen");
+  const fallback = global.fetch;
+  global.fetch = jest.fn(async (url, opt) =>
+    url.endsWith("/threads") && opt.method === "GET"
+      ? {
+          ok: true,
+          json: async () => [
+            {
+              id: 14,
+              status: "acknowledged",
+              region: "Pune",
+              team_listed: true,
+              posts: [
+                {
+                  id: 2,
+                  body: "Exercise received",
+                  read: false,
+                  mine: false,
+                  created_at: "2026-12-18T11:00:00Z",
+                },
+              ],
+            },
+          ],
+        }
+      : fallback(url, opt),
+  );
+  await tap("District help");
+  expect(await screen.findByText("Exercise received")).toBeTruthy();
+  await tap("Reply #14");
+  await fireEvent.changeText(
+    await screen.findByLabelText("Private draft"),
+    "Second message",
+  );
+  await tap("Review before sharing");
+  await tap("Confirm and send");
+  await waitFor(() =>
+    expect(local.read().jobs[0]?.path).toBe("/threads/14/posts"),
+  );
+  expect(local.read().jobs[0].payload).toEqual({
+    confirmed: true,
+    text: "Second message",
+    language: "en",
+  });
+});
+
 test("a resident can estimate tank overflow offline", async () => {
   await start("citizen");
   await tap("Water");

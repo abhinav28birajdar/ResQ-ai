@@ -1,6 +1,42 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
+test("Household invitation, check-in and reviewed district listing", async ({
+  page: p,
+  request,
+}) => {
+  await p.setViewportSize({ width: 390, height: 844 });
+  await visit(p, "messages");
+  const community = p
+    .locator("details")
+    .filter({ hasText: "Community & check-ins" });
+  await community.locator("summary").click();
+  await community.getByLabel("Review official contacts").check();
+  await button(p, "Create private code").click();
+  const output = community.locator("output");
+  await expect(output).toHaveText(/^[0-9a-f]{32}$/);
+  const code = await output.innerText();
+  const joined = await request.post("/api/v1/neighbors/pair/join", {
+    headers: {
+      "x-resq-user": "citizen2",
+      "x-resq-region": "Pune",
+      "Idempotency-Key": crypto.randomUUID(),
+    },
+    data: { code, consent: true },
+  });
+  expect(joined.ok()).toBeTruthy();
+  await button(p, "Hide code").click();
+  await button(p, "Submit for review").click();
+  await expect(community.getByText(/Awaiting review/).first()).toBeVisible();
+  await button(p, "I’m OK").click();
+  await expect(community.getByText(/You · I’m OK/)).toBeVisible();
+  await widthCheck(p);
+  await button(p, "End sharing").click();
+  await expect(button(p, "End sharing")).toHaveCount(0);
+  await button(p, "Withdraw listing").click();
+  await expect(community.getByText(/Withdrawn/).first()).toBeVisible();
+});
+
 const folder = "../../artifacts/browser";
 mkdirSync(folder, { recursive: true });
 const shot = async (p: Page, name: string) =>

@@ -171,6 +171,7 @@ def mark(db: DB, actor: Actor):
 def private_records(db, actor, erase=False):
     from .delivery import inbox
     from .hub import plans, threads
+    from .neighbors import private_data
     from .routine import Schedule
     from .routine import preferences as timing
     from .schema_v2 import Device
@@ -178,6 +179,7 @@ def private_records(db, actor, erase=False):
 
     if not erase:
         return {
+            "neighbors": private_data(db, actor.id, False),
             "routine": timing(db, actor),
             "threads": threads(db, actor),
             "plans": plans(db, actor),
@@ -189,6 +191,7 @@ def private_records(db, actor, erase=False):
                 )
             ],
         }
+    private_data(db, actor.id, True)
     db.execute(
         delete(Post).where(
             Post.thread.in_(select(Thread.id).where(Thread.uid == actor.id))

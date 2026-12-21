@@ -193,7 +193,11 @@ export function Water() {
           <h2>{t("Rain outlook", "वर्षा पूर्वानुमान", "पावसाचा अंदाज")}</h2>
           {weather ? (
             <>
-              <small>Open-Meteo · {weather.time} · Forecast</small>
+              <small>
+                {weather.source.name} ·{" "}
+                {weather.source.observed_at || weather.time} · Forecast{" "}
+                {weather.window === "UTC" && "05:30 – 05:30 IST"}
+              </small>
               {weather.daily.map((d) => (
                 <button
                   className="between"
@@ -204,7 +208,7 @@ export function Water() {
                   }}
                 >
                   <span>{d.date}</span>
-                  <span>{d.rain_chance}%</span>
+                  {d.rain_chance != null && <span>{d.rain_chance}%</span>}
                   <b>{d.rain_mm} mm</b>
                 </button>
               ))}

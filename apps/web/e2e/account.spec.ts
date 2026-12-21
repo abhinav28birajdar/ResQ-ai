@@ -37,8 +37,14 @@ test("T14 T25 T26 browser account, saved water plan, confirmed thread and logout
   await p.locator("main form button").first().click();
   await input("email").fill(email);
   await input("password").fill(password);
+  // The hash changes just before the login reload. An immediate goto can
+  // cancel that navigation before the client reads its signed-in identity.
+  const signedIn = p.waitForResponse((r) =>
+    r.url().endsWith("/api/v1/auth/me"),
+  );
   await p.locator("main form button").first().click();
   await expect(p).toHaveURL(/#home$/);
+  expect((await (await signedIn).json()).user?.role).toBe("citizen");
   await p.goto("/#water");
   await button("Calculate harvest").click();
   await expect(p.getByText("2,000 L", { exact: true }).first()).toBeVisible();

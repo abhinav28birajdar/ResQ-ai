@@ -109,6 +109,7 @@ def summaries(db, weather, at):
         forecast = weather.get(user.region)
         if (
             not forecast
+            or forecast.get("window") == "UTC"
             or forecast["source"]["status"] != "fresh"
             or not forecast["daily"]
         ):

@@ -1,4 +1,6 @@
 import { Water } from "./Water";
+import { District } from "./District";
+import type { Hub } from "./controls";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Platform,
@@ -55,6 +57,7 @@ const retryable = (code?: string) =>
   code === "429" ||
   Number(code) >= 500;
 export default function App() {
+  const [routineEnabled, setRoutineEnabled] = useState(false);
   const [auth, sign] = useState<Session | null>(null),
     [lang, select] = useState("en"),
     [region, area] = useState("Pune"),
@@ -260,6 +263,7 @@ export default function App() {
     recordingOwner.current = null;
     detach.current?.();
     detach.current = null;
+    setRoutineEnabled(false);
     sign(null);
     inbox([]);
     show(initial);
@@ -284,6 +288,7 @@ export default function App() {
     );
     cleanup.current = Promise.allSettled([
       saveSession(base, cloud, null),
+      ...(cloud ? [require("./push").withdraw()] : []),
       (async () => {
         if (discard) await v?.clear();
         else v?.lock();
@@ -673,6 +678,31 @@ export default function App() {
   useEffect(() => {
     if (!cloud || !auth) return;
     let active = true;
+    const push: typeof import("./push") = require("./push");
+    void push
+      .enrolled(auth)
+      .then(async (enabled) => {
+        if (!enabled || !active || current.current !== auth || detach.current)
+          return;
+        setRoutineEnabled(true);
+        const cancel = await push.enable(
+          (token) =>
+            api("/routine/register", { token, language: lang, consent: true }),
+          auth,
+          true,
+          () => {
+            if (active) tell("Could not refresh routine notifications.");
+          },
+        );
+        if (active && current.current === auth) detach.current = cancel;
+        else cancel();
+      })
+      .catch(() => {
+        if (active)
+          tell(
+            "Check notification permissions or reconnect to resume updates.",
+          );
+      });
     const open = async (ref: string) => {
       try {
         const receipt = await api<{ kind: string }>(
@@ -713,6 +743,23 @@ export default function App() {
     padding: 16,
     gap: 12,
   };
+  const hub: Hub = {
+    auth,
+    region,
+    lang,
+    ink,
+    paper,
+    card,
+    row,
+    t,
+    button,
+    line,
+    tell,
+    run,
+    call: (path, body, id, method) => api(path, body, id, auth, method),
+    help: () => page("guide"),
+    signedIn: () => !!auth && current.current === auth,
+  };
   return (
     <ScrollView
       contentContainerStyle={{
@@ -744,6 +791,10 @@ export default function App() {
             .map((city) => button(city, () => area(city)))}
       </View>
       <View style={row}>
+        {auth?.user.role === "citizen" &&
+          button(t("District help", "जिला सहायता", "जिल्हा मदत"), () =>
+            page("messages"),
+          )}
         {Object.entries(tr).map(([key, title]) =>
           button(title, () => page(key)),
         )}
@@ -782,17 +833,22 @@ export default function App() {
                     " · " +
                     feed.weather.source.status +
                     " · " +
-                    feed.weather.time,
+                    (feed.weather.source.observed_at || feed.weather.time),
                 )}
+                {feed.weather.window === "UTC" &&
+                  line(
+                    "05:30 – 05:30 IST · MET Norway · 6 h · CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/",
+                  )}
                 {feed.weather.daily.map((d) => (
                   <View key={d.date}>
                     {line(
                       d.date +
                         " · " +
                         d.rain_mm +
-                        " mm · " +
-                        d.rain_chance +
-                        "%",
+                        " mm" +
+                        (d.rain_chance == null
+                          ? ""
+                          : " · " + d.rain_chance + "%"),
                     )}
                   </View>
                 ))}
@@ -833,50 +889,111 @@ export default function App() {
           ))}
         </>
       )}
+      {menu === "messages" && auth?.user.role === "citizen" && (
+        <District
+          key={JSON.stringify([auth.user.id, region, lang])}
+          hub={hub}
+          queue={enqueue}
+          water={() => page("water")}
+        />
+      )}
       {menu === "water" && (
         <Water
           key={JSON.stringify([auth?.user.id, region, lang])}
           weather={feed?.region === region ? feed.weather : null}
-          hub={{
-            auth,
-            region,
-            lang,
-            ink,
-            paper,
-            card,
-            row,
-            t,
-            button,
-            line,
-            tell,
-            run,
-            call: (path, body, id, method) => api(path, body, id, auth, method),
-            help: () => page("guide"),
-            signedIn: () => !!auth && current.current === auth,
-          }}
+          hub={hub}
         />
       )}
       {menu === "account" &&
         (auth ? (
           <View style={card}>
             {line(auth.user.name + " · " + auth.user.role)}
-            {cloud &&
-              button(
-                "Enable routine notifications",
-                () =>
-                  void run(async () => {
-                    detach.current?.();
-                    detach.current = await require("./push").enable(
-                      (token: string) =>
-                        api("/routine/register", {
-                          token,
-                          language: lang,
-                          consent: true,
-                        }),
-                    );
-                    tell("Registered for routine updates");
-                  }),
-              )}
+            {cloud && (
+              <>
+                {line(
+                  t(
+                    "Optional reminders only. No emergency warnings. Delivery is restricted to authorized test devices.",
+                    "केवल वैकल्पिक अनुस्मारक। आपात चेतावनी नहीं। केवल अधिकृत परीक्षण उपकरण।",
+                    "फक्त ऐच्छिक स्मरणपत्रे. आपत्कालीन इशारे नाहीत. फक्त अधिकृत चाचणी उपकरणे.",
+                  ),
+                )}
+                {button(
+                  routineEnabled
+                    ? t(
+                        "Refresh routine notifications",
+                        "सूचनाएँ रीफ़्रेश करें",
+                        "सूचना पुन्हा तपासा",
+                      )
+                    : t(
+                        "Enable routine notifications",
+                        "नियमित सूचनाएँ चालू करें",
+                        "नियमित सूचना सुरू करा",
+                      ),
+                  () =>
+                    void run(async () => {
+                      detach.current?.();
+                      detach.current = null;
+                      const push: typeof import("./push") = require("./push");
+                      const stop = await push.enable(
+                        (token) =>
+                          api("/routine/register", {
+                            token,
+                            language: lang,
+                            consent: true,
+                          }),
+                        auth,
+                        false,
+                        () => {
+                          if (current.current === auth)
+                            tell("Could not refresh routine notifications.");
+                        },
+                      );
+                      if (current.current !== auth) {
+                        stop();
+                        return;
+                      }
+                      detach.current = stop;
+                      setRoutineEnabled(true);
+                      tell(
+                        t(
+                          "Registered for routine updates",
+                          "सूचनाएँ पंजीकृत हुईं",
+                          "सूचना नोंदवल्या",
+                        ),
+                      );
+                    }),
+                )}
+                {button(
+                  t(
+                    "Turn off routine notifications",
+                    "नियमित सूचनाएँ बंद करें",
+                    "नियमित सूचना बंद करा",
+                  ),
+                  () =>
+                    void run(async () => {
+                      detach.current?.();
+                      detach.current = null;
+                      setRoutineEnabled(false);
+                      await require("./push").withdraw(() =>
+                        api(
+                          "/routine/register",
+                          undefined,
+                          undefined,
+                          auth,
+                          "DELETE",
+                        ),
+                      );
+                      tell(
+                        t(
+                          "Routine notifications off",
+                          "नियमित सूचनाएँ बंद हैं",
+                          "नियमित सूचना बंद आहेत",
+                        ),
+                      );
+                    }),
+                )}
+              </>
+            )}
             {button(t("Sign out", "लॉग आउट", "बाहेर पडा"), () =>
               Alert.alert(
                 t("Sign out?", "लॉग आउट करें?", "बाहेर पडायचे?"),
@@ -1192,17 +1309,23 @@ export default function App() {
                           " प्राप्त · मीडिया बाकी",
                           " मिळाले · माध्यम बाकी",
                         )
-                    : item.path === "/reports"
+                    : item.path.startsWith("/threads")
                       ? t(
-                          "Report saved on device",
-                          "रिपोर्ट डिवाइस पर है",
-                          "अहवाल फोनवर आहे",
+                          "District message saved on device",
+                          "जिला संदेश डिवाइस पर है",
+                          "जिल्हा संदेश फोनवर आहे",
                         )
-                      : t(
-                          "Action saved on device",
-                          "कार्रवाई डिवाइस पर है",
-                          "कृती फोनवर आहे",
-                        ),
+                      : item.path === "/reports"
+                        ? t(
+                            "Report saved on device",
+                            "रिपोर्ट डिवाइस पर है",
+                            "अहवाल फोनवर आहे",
+                          )
+                        : t(
+                            "Action saved on device",
+                            "कार्रवाई डिवाइस पर है",
+                            "कृती फोनवर आहे",
+                          ),
                 )}
                 {line(
                   item.error === "409"

@@ -760,9 +760,24 @@ function Site({
           </small>
         </div>
         <div className="row">
-          <a href={weatherUrl} target="_blank" rel="noreferrer">
-            Weather by Open-Meteo
+          <a
+            href={weather?.source.url || weatherUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {weather?.window === "UTC"
+              ? "MET Norway · adapted forecast"
+              : "Weather by Open-Meteo"}
           </a>
+          {weather?.window === "UTC" && (
+            <a
+              href="https://creativecommons.org/licenses/by/4.0/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              CC BY 4.0
+            </a>
+          )}
           <button onClick={() => go("contacts")}>{names.contacts}</button>
           <button onClick={() => go(scope.hosted ? "account" : "settings")}>
             {scope.hosted
@@ -848,7 +863,9 @@ function Notifications({ close }: { close: () => void }) {
           <b>
             {region} · {w.condition} · {Math.round(w.temperature)}°C
           </b>
-          <small>{stamp(w.time, lang)} · Open-Meteo</small>
+          <small>
+            {stamp(w.time, lang)} · {w.source.name}
+          </small>
         </button>
       )}
       {events.slice(0, 4).map((e) => (

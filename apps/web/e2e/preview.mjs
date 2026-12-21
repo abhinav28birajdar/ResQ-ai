@@ -32,10 +32,63 @@ try {
   for (const path of ["health", "ready"])
     assert.equal((await call(a, path)).status, "ok");
   const info = await call(a, "deployment");
-  assert.ok(info.demo && info.worker && info.migration === "008");
+  assert.ok(info.demo && info.worker && info.migration === "009");
   if (process.env.RESQ_CHECK_SHA)
     assert.equal(info.revision, process.env.RESQ_CHECK_SHA);
   assert.equal((await call(a, "workspace")).role, "citizen");
+  let region = "Pune";
+  for (const next of ["Mumbai", "Nagpur", "Pune"]) {
+    await second
+      .getByRole("button", { name: region + ", Maharashtra", exact: true })
+      .first()
+      .click();
+    const loaded = second.waitForResponse(
+      (r) =>
+        r.url().includes("/api/v1/live?") &&
+        new URL(r.url()).searchParams.get("region") === next &&
+        r.ok(),
+      { timeout: 45000 },
+    );
+    await second
+      .getByRole("dialog")
+      .getByRole("button", { name: next + ", Maharashtra", exact: true })
+      .click();
+    const feed = await (await loaded).json();
+    assert.equal(feed.region, next);
+    assert.ok(Number.isFinite(Date.parse(feed.as_of)));
+    assert.ok(feed.sources.length >= 5);
+    if (feed.weather) {
+      const w = feed.weather;
+      assert.ok(
+        Number.isFinite(Date.parse(w.time)) && Number.isFinite(w.temperature),
+      );
+      await second
+        .locator(".condition strong")
+        .filter({ hasText: Math.round(w.temperature) + "°C" })
+        .first()
+        .waitFor();
+      if (w.source.name === "MET Norway") {
+        assert.ok(
+          w.window === "UTC" && w.hourly.length === 24 && w.daily.length > 0,
+        );
+        await second
+          .locator("footer")
+          .getByText(/MET Norway/)
+          .waitFor();
+      }
+    } else {
+      await second
+        .getByText("Weather unavailable", { exact: true })
+        .first()
+        .waitFor();
+    }
+    console.log(
+      next,
+      feed.as_of,
+      feed.sources.map((s) => s.name + " " + s.status).join(", "),
+    );
+    region = next;
+  }
   await call(a, "admin", undefined, 403);
   await call(a, "reports", { description: "Forbidden exercise text" }, 403);
   await page

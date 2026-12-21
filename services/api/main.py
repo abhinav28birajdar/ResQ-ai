@@ -26,6 +26,7 @@ from . import (
     delivery,
     federation,
     hub,
+    neighbors,
     objects,
     preview,
     relief,
@@ -373,6 +374,8 @@ if preview.ENABLED:
 app.include_router(routine.router, prefix=VERSION)
 app.include_router(federation.router, prefix=VERSION)
 app.include_router(hub.router, prefix=VERSION)
+if not preview.ENABLED:
+    app.include_router(neighbors.router, prefix=VERSION)
 app.include_router(delivery.router, prefix=VERSION)
 app.include_router(accounts.router, prefix=VERSION)
 app.include_router(reports.router, prefix=VERSION)

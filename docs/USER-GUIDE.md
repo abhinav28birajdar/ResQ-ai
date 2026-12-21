@@ -4,6 +4,10 @@
 
 Open the printed web address on this computer. A local team would need to keep the Command centre open to review reports. No emergency service receives them. In an emergency in India use [112](https://112.gov.in/) from a phone. Check [NDMA SACHET](https://sachet.ndma.gov.in/) for warnings. [Sign in](ACCOUNTS.md) to open your assigned workspace. Use invented drill data only.
 
+In the self-hosted web app open **District help → Community & check-ins** after signing in. The checklist lasts until you leave the page. For a private household exercise, create a one-time code, share it privately with one trusted participant and hide it. The second resident enters the code and chooses **Join and share check-ins** within one hour. Anyone with the code and a resident account can join first. Only share a status if you trust the recipient. Either resident can end sharing. The pair expires after 24 hours. This feature does not send a distress call.
+
+For the district board, select a need or offer and a resource. Submit it for review. A local operator or administrator in that district opens the same section to publish or decline it. The district sees published categories, record numbers and expiry times. The submitter can withdraw a listing. Listings expire after 24 hours. The board cannot commit stock or dispatch transport.
+
 Choose Pune, Mumbai or Nagpur above the headline. This selects the local exercise region and forecast location. There is no background GPS tracking. Use the globe menu for English, हिन्दी or मराठी. On narrow screens the menu button opens navigation. Dark mode and privacy controls are under More. Use Tab to move between controls, Enter to open them and Escape to close menus and dialogs.
 
 ## Weather and public updates

@@ -1,6 +1,7 @@
 "use client";
 import { districts } from "./feed-types";
 import { irrigationGuide } from "./irrigation";
+import { Neighbors } from "./Neighbors";
 import { RainChat } from "./RainChat";
 import { useState } from "react";
 import {
@@ -435,6 +436,9 @@ function DistrictInbox() {
         </section>
       </div>
       <section className="stack">
+        {signed && ["citizen", "operator", "admin"].includes(scope.user) && (
+          <Neighbors key={[scope.region, scope.uid, scope.user].join("/")} />
+        )}
         <h2>{t("Private messages", "निजी संदेश", "खाजगी संदेश")}</h2>
         {error ||
           conversations.error ||

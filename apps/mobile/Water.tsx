@@ -138,7 +138,10 @@ export function Water({
     if (!result) return say(invalid);
     const from =
       includeForecast && weather
-        ? weather.source.name + " · " + ist(weather.time)
+        ? weather.source.name +
+          " · " +
+          ist(weather.source.observed_at || weather.time) +
+          (weather.window === "UTC" ? " · 05:30 – 05:30 IST" : "")
         : undefined;
     save({ body, result, from, checked: false });
     // Calculate immediately even when offline. Only a matching response is

@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from services.intelligence import feeds
+from services.intelligence import feeds, met
 from services.intelligence.analysis import analyze_media, analyze_report, spans
 from services.intelligence.evaluate import CASES, evaluate
 from services.intelligence.evaluate_voice import distance
@@ -101,11 +101,18 @@ def test_source_timeout_isolated(client, monkeypatch):
         calls.append(self.name)
         raise TimeoutError
 
+    async def secondary_failed(client, coords, previous):
+        calls.append(met.NAME)
+        raise TimeoutError
+
     monkeypatch.setattr(feeds.Provider, "fetch", failed)
+    monkeypatch.setattr(met, "download", secondary_failed)
     for _ in range(2):
         data = client.get("/api/v1/live").json()
         assert all(s["status"] == "unavailable" for s in data["sources"])
-    assert len(calls) == 5
+    assert sorted(calls) == sorted(
+        [p.name for p in feeds.providers("Pune")] + [met.NAME]
+    )
 
 
 def test_sachet_public_validity():

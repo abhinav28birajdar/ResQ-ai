@@ -4,6 +4,10 @@ ResQ combines regional weather and hazard information, encrypted offline reporti
 
 **No emergency service receives an SOS from this installation.** Use only fictional records. Follow [official resources](docs/SAFETY.md) in a real emergency.
 
+[Open the public drill](https://resq-ai-drill.onrender.com/) · [Check the running revision](https://resq-ai-drill.onrender.com/api/v1/deployment)
+
+Choose a district, then **Try SOS drill** and **Submit sample**. Open the report to see a scripted acknowledgment. **District help** also accepts a fixed example. Use **Demo controls** to reset. Each browser has its own temporary data. The free instance sleeps when idle and may take a minute to wake. Check each provider’s timestamp and availability. Run locally for accounts, staff workspaces, private reports and saved studies.
+
 [Accounts](docs/ACCOUNTS.md) · [Mobile and deployment](docs/RELEASE.md) · [Case study and measurements](docs/PORTFOLIO.md) · [Verification](docs/STATUS.md)
 
 ![ResQ regional home](docs/images/home.png)

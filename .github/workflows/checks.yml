@@ -31,7 +31,7 @@ jobs:
             sleep 1
           done
           jq -e --arg sha "$GITHUB_SHA" \
-            '.demo and .worker and .migration == "008" and .revision == $sha and .external_emergency_delivery == "unavailable"' /tmp/resq-health.json
+            '.demo and .worker and .migration == "009" and .revision == $sha and .external_emergency_delivery == "unavailable"' /tmp/resq-health.json
       - if: failure()
         run: docker logs --tail 60 resq-render
       - if: always()

@@ -52,6 +52,7 @@ ASSETS = {
     "firebase/firestore.rules",
     "firebase/package.json",
     "firebase/package-lock.json",
+    "apps/mobile/firebase.json",
     "apps/mobile/package.json",
     "apps/mobile/package-lock.json",
     "apps/mobile/tsconfig.json",

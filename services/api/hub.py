@@ -288,6 +288,9 @@ def reply(item: int, body: Reply, db: DB, actor: Actor):
 
 
 def upkeep(db, clock):
+    from .neighbors import expire
+
+    expire(db, clock())
     for t in db.scalars(
         select(Thread)
         .where(

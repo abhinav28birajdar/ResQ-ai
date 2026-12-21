@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory() as tmp, ExitStack() as clean:
         ("outside", "Pune"),
     ]:
         clients[who] = (clean.enter_context(TestClient(app)), district)
-        params = dict(email=who + "@example.org", password=secrets.token_urlsafe(20))
+        params = {"email": who + "@example.org", "password": secrets.token_urlsafe(20)}
         call(
             who,
             "/auth/register",
@@ -55,23 +55,29 @@ with tempfile.TemporaryDirectory() as tmp, ExitStack() as clean:
         verify = max(
             (Path(tmp) / "mail").glob("*verify.txt"), key=lambda p: p.stat().st_mtime_ns
         ).read_text()
-        call(who, "/auth/redeem", dict(code=verify))
+        call(who, "/auth/redeem", {"code": verify})
         assert call(who, "/auth/login", params)["user"]["role"] == "citizen"
         call(
             who,
             "/areas",
-            dict(
-                tag="home",
-                region=district,
-                consent=True,
-                lat=CENTRES[district][0],
-                lng=CENTRES[district][1],
-            ),
+            {
+                "tag": "home",
+                "region": district,
+                "consent": True,
+                "lat": CENTRES[district][0],
+                "lng": CENTRES[district][1],
+            },
         )
     call(
         "resident",
         "/areas",
-        dict(tag="farm", region="Nagpur", consent=True, lat=21.16, lng=79.10),
+        {
+            "tag": "farm",
+            "region": "Nagpur",
+            "consent": True,
+            "lat": 21.16,
+            "lng": 79.10,
+        },
     )
 
     def publish(rev):
@@ -108,31 +114,33 @@ with tempfile.TemporaryDirectory() as tmp, ExitStack() as clean:
             u: [b["revision"] for b in items] for u, items in inbox.items()
         } == wanted
         records.append(
-            dict(
-                stage=label,
-                receipt_revisions=wanted,
-                why={u: [b["reasons"] for b in a] for u, a in inbox.items()},
-            )
+            {
+                "stage": label,
+                "receipt_revisions": wanted,
+                "why": {u: [b["reasons"] for b in a] for u, a in inbox.items()},
+            }
         )
         return inbox
 
     publish(1)
-    a = phase("before entry", dict(resident=[1], visitor=[], outside=[]))
+    a = phase("before entry", {"resident": [1], "visitor": [], "outside": []})
     assert a["resident"][0]["reasons"] == ["farm", "home"]
     for i in range(2):
         call(
             "visitor",
             "/areas",
-            dict(
-                tag="current",
-                region="Nagpur",
-                consent=True,
-                lat=21.15,
-                lng=79.09,
-                captured=now(),
-            ),
+            {
+                "tag": "current",
+                "region": "Nagpur",
+                "consent": True,
+                "lat": 21.15,
+                "lng": 79.09,
+                "captured": now(),
+            },
         )
-    b = phase("after two position updates", dict(resident=[1], visitor=[1], outside=[]))
+    b = phase(
+        "after two position updates", {"resident": [1], "visitor": [1], "outside": []}
+    )
     assert b["visitor"][0]["reasons"] == ["current"]
     rid = b["visitor"][0]["id"]
     call("outside", f"/regional/{rid}/opened", {}, expected=403)
@@ -140,7 +148,8 @@ with tempfile.TemporaryDirectory() as tmp, ExitStack() as clean:
     call("visitor", "/areas/current", method="DELETE")
     publish(2)
     phase(
-        "after departure and revision", dict(resident=[2, 1], visitor=[1], outside=[])
+        "after departure and revision",
+        {"resident": [2, 1], "visitor": [1], "outside": []},
     )
     out = ROOT / "artifacts" / "delivery-evidence.json"
     out.parent.mkdir(exist_ok=True)
